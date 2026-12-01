@@ -1,0 +1,280 @@
+{
+  "baseline": {
+    "n": 6,
+    "medians": {
+      "on": {
+        "turn_ms": 11.945,
+        "close_ms": 10.32,
+        "worker_ms": 39.394999999999996,
+        "close_context_reads": 2.0
+      },
+      "off": {
+        "turn_ms": 10.25,
+        "close_ms": 6.305,
+        "worker_ms": 35.415,
+        "close_context_reads": 1.0
+      },
+      "fault": {
+        "turn_ms": 10.16,
+        "close_ms": 9.405000000000001,
+        "worker_ms": 35.825,
+        "close_context_reads": 2.0
+      }
+    },
+    "raw": {
+      "on": [
+        {
+          "turn_ms": 12.13,
+          "close_ms": 10.76,
+          "worker_ms": 34.9,
+          "close_context_reads": 2
+        },
+        {
+          "turn_ms": 12.41,
+          "close_ms": 10.77,
+          "worker_ms": 36.83,
+          "close_context_reads": 2
+        },
+        {
+          "turn_ms": 11.76,
+          "close_ms": 9.97,
+          "worker_ms": 36.94,
+          "close_context_reads": 2
+        },
+        {
+          "turn_ms": 11.67,
+          "close_ms": 9.93,
+          "worker_ms": 41.85,
+          "close_context_reads": 2
+        },
+        {
+          "turn_ms": 14.03,
+          "close_ms": 10.67,
+          "worker_ms": 42.58,
+          "close_context_reads": 2
+        },
+        {
+          "turn_ms": 11.69,
+          "close_ms": 9.9,
+          "worker_ms": 51.26,
+          "close_context_reads": 2
+        }
+      ],
+      "off": [
+        {
+          "turn_ms": 10.9,
+          "close_ms": 7.97,
+          "worker_ms": 34.47,
+          "close_context_reads": 1
+        },
+        {
+          "turn_ms": 10.23,
+          "close_ms": 6.48,
+          "worker_ms": 31.68,
+          "close_context_reads": 1
+        },
+        {
+          "turn_ms": 10.43,
+          "close_ms": 6.18,
+          "worker_ms": 34.03,
+          "close_context_reads": 1
+        },
+        {
+          "turn_ms": 10.27,
+          "close_ms": 6.25,
+          "worker_ms": 36.36,
+          "close_context_reads": 1
+        },
+        {
+          "turn_ms": 9.65,
+          "close_ms": 6.36,
+          "worker_ms": 38.5,
+          "close_context_reads": 1
+        },
+        {
+          "turn_ms": 10.19,
+          "close_ms": 6.04,
+          "worker_ms": 38.65,
+          "close_context_reads": 1
+        }
+      ],
+      "fault": [
+        {
+          "turn_ms": 10.47,
+          "close_ms": 12.53,
+          "worker_ms": 34.87,
+          "close_context_reads": 2
+        },
+        {
+          "turn_ms": 10.03,
+          "close_ms": 9.38,
+          "worker_ms": 35.42,
+          "close_context_reads": 2
+        },
+        {
+          "turn_ms": 10.36,
+          "close_ms": 9.43,
+          "worker_ms": 35.78,
+          "close_context_reads": 2
+        },
+        {
+          "turn_ms": 10.29,
+          "close_ms": 8.88,
+          "worker_ms": 35.87,
+          "close_context_reads": 2
+        },
+        {
+          "turn_ms": 9.87,
+          "close_ms": 9.88,
+          "worker_ms": 36.09,
+          "close_context_reads": 2
+        },
+        {
+          "turn_ms": 9.9,
+          "close_ms": 9.03,
+          "worker_ms": 40.68,
+          "close_context_reads": 2
+        }
+      ]
+    }
+  },
+  "revised": {
+    "n": 6,
+    "medians": {
+      "on": {
+        "turn_ms": 14.785,
+        "close_ms": 9.485,
+        "worker_ms": 49.36,
+        "close_context_reads": 1.0
+      },
+      "off": {
+        "turn_ms": 11.745000000000001,
+        "close_ms": 6.699999999999999,
+        "worker_ms": 44.18,
+        "close_context_reads": 1.0
+      },
+      "fault": {
+        "turn_ms": 13.705,
+        "close_ms": 9.165,
+        "worker_ms": 46.394999999999996,
+        "close_context_reads": 1.0
+      }
+    },
+    "raw": {
+      "on": [
+        {
+          "turn_ms": 10.31,
+          "close_ms": 7.15,
+          "worker_ms": 30.22,
+          "close_context_reads": 1
+        },
+        {
+          "turn_ms": 11.26,
+          "close_ms": 7.07,
+          "worker_ms": 41.05,
+          "close_context_reads": 1
+        },
+        {
+          "turn_ms": 15.71,
+          "close_ms": 10.68,
+          "worker_ms": 49.83,
+          "close_context_reads": 1
+        },
+        {
+          "turn_ms": 15.58,
+          "close_ms": 11.66,
+          "worker_ms": 51.49,
+          "close_context_reads": 1
+        },
+        {
+          "turn_ms": 14.76,
+          "close_ms": 9.28,
+          "worker_ms": 48.89,
+          "close_context_reads": 1
+        },
+        {
+          "turn_ms": 14.81,
+          "close_ms": 9.69,
+          "worker_ms": 55.1,
+          "close_context_reads": 1
+        }
+      ],
+      "off": [
+        {
+          "turn_ms": 9.13,
+          "close_ms": 5.84,
+          "worker_ms": 27.0,
+          "close_context_reads": 1
+        },
+        {
+          "turn_ms": 9.72,
+          "close_ms": 5.81,
+          "worker_ms": 30.52,
+          "close_context_reads": 1
+        },
+        {
+          "turn_ms": 15.94,
+          "close_ms": 8.68,
+          "worker_ms": 51.6,
+          "close_context_reads": 1
+        },
+        {
+          "turn_ms": 14.39,
+          "close_ms": 7.89,
+          "worker_ms": 48.07,
+          "close_context_reads": 1
+        },
+        {
+          "turn_ms": 13.77,
+          "close_ms": 7.56,
+          "worker_ms": 45.71,
+          "close_context_reads": 1
+        },
+        {
+          "turn_ms": 8.66,
+          "close_ms": 5.67,
+          "worker_ms": 42.65,
+          "close_context_reads": 1
+        }
+      ],
+      "fault": [
+        {
+          "turn_ms": 9.44,
+          "close_ms": 5.99,
+          "worker_ms": 29.97,
+          "close_context_reads": 1
+        },
+        {
+          "turn_ms": 13.46,
+          "close_ms": 9.31,
+          "worker_ms": 47.42,
+          "close_context_reads": 1
+        },
+        {
+          "turn_ms": 14.57,
+          "close_ms": 9.82,
+          "worker_ms": 52.02,
+          "close_context_reads": 1
+        },
+        {
+          "turn_ms": 13.95,
+          "close_ms": 9.03,
+          "worker_ms": 54.22,
+          "close_context_reads": 1
+        },
+        {
+          "turn_ms": 14.41,
+          "close_ms": 9.3,
+          "worker_ms": 45.37,
+          "close_context_reads": 1
+        },
+        {
+          "turn_ms": 9.61,
+          "close_ms": 6.6,
+          "worker_ms": 34.63,
+          "close_context_reads": 1
+        }
+      ]
+    }
+  }
+}

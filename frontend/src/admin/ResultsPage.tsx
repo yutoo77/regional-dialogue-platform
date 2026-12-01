@@ -1,3 +1,4 @@
+import { canRetryOpinionJob, submitOpinionRetry, type ProcessingJob } from './ConversationProcessing';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, ChevronRight, CircleAlert, LoaderCircle, MessageCircle, RefreshCw } from 'lucide-react';
 import { api, dateLabel, originLabel } from '../api';
@@ -45,7 +46,6 @@ export interface VoiceResults {
   themes?: SemanticTheme[];
 }
 interface IssueDraft { id: string; title: string; originalTitle: string; note: string; assigneeId: string }
-interface ProcessingJob { id: string; state: string; task: string; conversation_id: string; error?: string; retryable?: boolean }
 
 const periods = { all: '全期間', '7': '直近7日', '30': '直近30日' };
 const sectionLabels = { all: 'すべて', positive: '良かった体験', concern: '困りごと・要望', inquiry: '案内の問い合わせ', other: 'その他の体験' };
@@ -243,11 +243,12 @@ function ResultsAnalysis({ surveyId, onStart, demoMode = false, generationEnable
     }
   }
   async function retryJob(id: string) {
-    if (!canManage || retrying) return;
+    const job = jobs.find(item => item.id === id);
+    if (!canManage || retrying || !job || !canRetryOpinionJob(job)) return;
     setRetrying(id);
     setJobError('');
     try {
-      await api('/jobs/' + encodeURIComponent(id) + '/retry', 'POST');
+      await submitOpinionRetry(job);
       setRefresh(value => value + 1);
       setNotice('保存した発言の整理を再試行します。');
     } catch (reason) {
@@ -359,7 +360,7 @@ function ResultsAnalysis({ surveyId, onStart, demoMode = false, generationEnable
             <p>再試行は設定中のAI接続先を使用し、回数・費用の上限に含まれます。</p>
             {jobs.filter(job => job.state === 'failed' && job.task !== 'summary').map(job => <div key={job.id} className="results-job">
               <p>{job.error || '整理処理を完了できませんでした。'}</p>
-              {canManage && <button className="button secondary" disabled={!!retrying || job.retryable === false} onClick={() => void retryJob(job.id)}>
+              {canManage && <button className="button secondary" disabled={!!retrying || !canRetryOpinionJob(job)} onClick={() => void retryJob(job.id)}>
                 {retrying === job.id && <LoaderCircle size={16} className="spin"/>}この会話の整理を再試行
               </button>}
             </div>)}

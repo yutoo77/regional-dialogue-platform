@@ -179,6 +179,19 @@ def _safe_statement(text):
             and not _DOCUMENT_COMMAND.search(text) and not _LIVE_ASSERTION.search(_normal(text)))
 
 
+def has_alias_quote(question, hits):
+    """A catalogue check can only bridge an alias quoted by the assessor."""
+    names = nominal_subjects(question)
+    if len(names) != 1:
+        return False
+    return any(
+        hit["freshness"] == "applicable"
+        and (match := _ALIAS_STATEMENT.fullmatch(_normal(hit["excerpt"])))
+        and match["alias"] in names
+        for hit in hits
+    )
+
+
 def documented_alias(question, hits, current_documents, facility_title):
     """Bridge one exact name using both a current source and a verified quote."""
     names = nominal_subjects(question)

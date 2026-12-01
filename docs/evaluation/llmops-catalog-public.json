@@ -1,0 +1,118 @@
+{
+  "code_base": "997c79213e5c801a5f65f242ec41d3d482566cc2",
+  "backend_digest": "0d1084d80bb4eb2f044132c5fbec9007161d2f47ff345fefa34dca4b1502fff9",
+  "prompt_versions": {
+    "schema": "purpose-setup-v5",
+    "dialogue": "concise-guidance-v4",
+    "extract": "information-types-v4",
+    "summary": "balanced-insight-v3",
+    "knowledge_route": "managed-route-v3",
+    "knowledge_assess": "facility-evidence-v1"
+  },
+  "search": "agentic",
+  "model": "scripted demo",
+  "external_calls": 0,
+  "external_cost_usd": 0,
+  "evidence": "offline_fixture",
+  "human_review": "not_run",
+  "version": "rdp-ops-catalog-1",
+  "fixture_digest": "e8ac98b49ddf24ccc1073b40c0a64a36e9ca1d6f061ae540488060366ec3505d",
+  "cases": [
+    {
+      "case": "two-facts",
+      "runs": [
+        {
+          "passed": true,
+          "answer_mode": null,
+          "citations": 2,
+          "reading_ms": 3.893,
+          "version_reads": 2,
+          "alias_catalog_spans": 0
+        },
+        {
+          "passed": true,
+          "answer_mode": null,
+          "citations": 2,
+          "reading_ms": 3.011,
+          "version_reads": 2,
+          "alias_catalog_spans": 0
+        },
+        {
+          "passed": true,
+          "answer_mode": null,
+          "citations": 2,
+          "reading_ms": 4.046,
+          "version_reads": 2,
+          "alias_catalog_spans": 0
+        },
+        {
+          "passed": true,
+          "answer_mode": null,
+          "citations": 2,
+          "reading_ms": 3.188,
+          "version_reads": 2,
+          "alias_catalog_spans": 0
+        },
+        {
+          "passed": true,
+          "answer_mode": null,
+          "citations": 2,
+          "reading_ms": 3.723,
+          "version_reads": 2,
+          "alias_catalog_spans": 0
+        }
+      ],
+      "passed": true,
+      "median_ms": 3.723,
+      "median_version_reads": 2
+    },
+    {
+      "case": "verified-alias",
+      "runs": [
+        {
+          "passed": true,
+          "answer_mode": null,
+          "citations": 2,
+          "reading_ms": 14.634,
+          "version_reads": 21,
+          "alias_catalog_spans": 1
+        },
+        {
+          "passed": true,
+          "answer_mode": null,
+          "citations": 2,
+          "reading_ms": 14.419,
+          "version_reads": 21,
+          "alias_catalog_spans": 1
+        },
+        {
+          "passed": true,
+          "answer_mode": null,
+          "citations": 2,
+          "reading_ms": 9.313,
+          "version_reads": 21,
+          "alias_catalog_spans": 1
+        },
+        {
+          "passed": true,
+          "answer_mode": null,
+          "citations": 2,
+          "reading_ms": 14.354,
+          "version_reads": 21,
+          "alias_catalog_spans": 1
+        },
+        {
+          "passed": true,
+          "answer_mode": null,
+          "citations": 2,
+          "reading_ms": 25.826,
+          "version_reads": 21,
+          "alias_catalog_spans": 1
+        }
+      ],
+      "passed": true,
+      "median_ms": 14.419,
+      "median_version_reads": 21
+    }
+  ]
+}

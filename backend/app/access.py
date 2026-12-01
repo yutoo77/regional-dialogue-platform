@@ -64,6 +64,7 @@ _RULES = (
     ("PUT", rf"/api/schemas/{_ID}", "admin", "schema"),
     ("POST", rf"/api/schemas/{_ID}/confirm", "admin", "schema"),
     ("GET", r"/api/llm/diagnostics", "admin", None),
+    ("GET", r"/api/ops(?:/traces(?:/[a-f0-9]{32})?|/current/(?:documents|jobs))?", "admin", None),
     ("POST", r"/api/conversations", "admin", "body_survey"),
     ("GET", rf"/api/conversations/{_ID}", "viewer", "conversation"),
     ("POST", rf"/api/conversations/{_ID}/(?:messages(?:/[^/]+/retry)?|close|finish|abandon)", "admin", "conversation"),
@@ -404,7 +405,8 @@ def install_access_control(app, get_store, *, secure_cookies=False, public_origi
                 if proxy_token is None:
                     return response
                 return _private_response(response, proxy=True)
-            if proxy_token is not None and path in {"/api/llm/diagnostics", "/api/visitor-preview/avatar"}:
+            if proxy_token is not None and (path in {"/api/llm/diagnostics", "/api/visitor-preview/avatar", "/api/ops"}
+                                            or path.startswith("/api/ops/")):
                 raise ServiceError(404, _NOT_FOUND)
             request.state.secure_cookies = secure_cookies
             if method not in _READ_METHODS:

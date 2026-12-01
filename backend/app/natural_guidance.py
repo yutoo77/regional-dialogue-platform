@@ -204,6 +204,24 @@ def _condition_anchor(sentence):
     return None
 
 
+def _names_reservation_subject(text, quote, statement_id, hit, position, rendered):
+    """A group condition may name the facility described by its preceding source sentence."""
+    condition = _GROUP_ONLY.fullmatch(_plain(quote))
+    if not condition or not rendered:
+        return False
+    prior_id, prior = rendered[-1]
+    prior_end = prior["excerpt_end"] - hit["excerpt_start"]
+    if prior_id != statement_id or prior_end > position or hit["excerpt"][prior_end:position].strip():
+        return False
+    location = _proposition(prior["quote"])
+    if location[0] != "location":
+        return False
+    spoken = _plain(text)
+    prefix = location[1] + "を"
+    return (spoken.startswith(prefix)
+            and _proposition(spoken[len(prefix):]) == ("group_reservation", condition["activity"]))
+
+
 def _validated_claims(plan, options, question, visitor_text, visitor_context, verified_alias):
     used, rendered, seen = {}, [], set()
     selected = set(plan.statement_ids)
@@ -227,7 +245,8 @@ def _validated_claims(plan, options, question, visitor_text, visitor_context, ve
         if (statement_id, quote) in seen:
             return None, "duplicate_claim"
         seen.add((statement_id, quote))
-        if not _supported_claim(text, quote, question, rendered[-1][1]["text"] if rendered else None, verified_alias):
+        if not (_supported_claim(text, quote, question, rendered[-1][1]["text"] if rendered else None, verified_alias)
+                or _names_reservation_subject(text, quote, statement_id, hit, position, rendered)):
             if _condition_anchor(quote) and _required_sentence(quote, question, visitor_text, visitor_context):
                 # Treat unverified model wording as missing. It must never
                 # reach the spoken answer, even if the exact quote can be kept.

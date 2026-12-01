@@ -53,6 +53,7 @@ class RequestAllowance:
                 (context["call_id"], context["task"], body["model"], json.dumps(settings, ensure_ascii=False, allow_nan=False),
                  context.get("settings", {}).get("prompt_version"), "reserved", created_at, created_at))
         # Failed/timed-out requests retain their reservation. Never auto-refund.
+        return estimate
 
     @staticmethod
     def _ensure_executions(conn):

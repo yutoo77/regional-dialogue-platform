@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from datetime import date, timedelta
 from http.cookiejar import CookieJar
 import json
 import os
@@ -19,8 +20,8 @@ class Browser:
         self.opener = build_opener(ProxyHandler({}), HTTPCookieProcessor(CookieJar()))
         self.headers = {"Origin": origin, **({"X-RDP-Visitor": "1"} if visitor else {})}
 
-    def request(self, path, data=None, *, status=200):
-        request = Request(self.origin + path, headers=self.headers)
+    def request(self, path, data=None, *, status=200, method=None):
+        request = Request(self.origin + path, headers=self.headers, method=method)
         if data is not None:
             request.data = json.dumps(data).encode("utf-8")
             request.add_header("Content-Type", "application/json")
@@ -62,6 +63,8 @@ def check(project, origin):
     assert b'id="root"' in visitor.request("/visit")
     assert b'id="root"' in staff.request("/admin/results")
     visitor.request("/api/surveys", status=401)
+    if health.get("ops_available"):
+        visitor.request("/api/ops", status=401)
 
     session = staff.request("/api/auth/login", bootstrap(project))
     assert session["account"]["role"] == "admin"
@@ -102,6 +105,43 @@ def check(project, origin):
         assert candidate["evidence"]
         for evidence in candidate["evidence"]:
             assert evidence["quote"] and evidence["quote"] in visitor_messages[evidence["message_id"]]
+    if health.get("ops_available"):
+        overview = staff.request("/api/ops" + query)
+        assert overview["scope"]["survey_id"] == survey and overview["data_mode"] == "demo"
+        assert overview["coverage"]["spans"] and overview["worker"]["state"] == "recent"
+        assert overview["usage"]["requests"] == 0 and overview["usage"]["estimate_usd"] is None
+        usage = staff.request("/api/ops" + query + "&view=usage")
+        assert usage["response_latency"]["count"] == len(fixture["messages"])
+        assert usage["coverage"]["data_modes"]["demo"] == usage["sample_size"]
+        assert usage["usage"]["requests"] == 0 and "traces" not in usage
+        assert any(row["name"] == "worker.job" and row["queue_known"] for row in usage["metrics"])
+        assert "metrics" not in staff.request("/api/ops" + query + "&view=current")
+        assert "incidents" in staff.request("/api/ops" + query + "&view=history")["history"]
+        turn = next(row for row in overview["traces"] if row["name"] == "turn.request")
+        detail = staff.request("/api/ops/traces/" + turn["trace_id"] + query)
+        assert any(row["name"] == "turn.reply" for row in detail["spans"])
+        assert not any(text in json.dumps(detail, ensure_ascii=False) for text in fixture["messages"])
+        now = date.today()
+        expired_source = staff.request("/api/knowledge", {
+            "facility_id": session["account"]["facility_id"], "title": "架空の閉館時刻",
+            "content": "これは期限確認用の架空資料です。", "status": "active",
+            "source_type": "fictional", "fictional": True,
+            "effective_from": (now - timedelta(days=30)).isoformat(),
+            "effective_to": (now - timedelta(days=1)).isoformat(),
+        }, status=201)
+        document_path = "/api/ops/current/documents"
+        expired = staff.request(document_path)
+        assert expired["total"] == 1 and expired["items"][0]["source_id"] == expired_source["source_id"]
+        assert "content" not in expired["items"][0]
+        assert staff.request(document_path + query)["applicable"] is False
+        updated = staff.request("/api/knowledge/" + expired_source["source_id"], {
+            "expected_revision": expired_source["revision"],
+            "effective_to": (now + timedelta(days=30)).isoformat(),
+        }, method="PUT")
+        assert updated["revision"] == expired_source["revision"] + 1
+        assert staff.request(document_path)["total"] == 0
+        assert staff.request("/api/ops")["current"]["expired_sources"]["total"] == 0
+        print("Compose operations verified: administrator access, scoped traces, worker heartbeat and expired source 1 -> 0 after a saved revision.")
     print("Compose demo verified: Caddy, PostgreSQL, staff login, guest turns, independent job and two source-matched opinions.")
 
 

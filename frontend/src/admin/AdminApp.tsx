@@ -3,6 +3,8 @@ import {
   useEffect,
   useRef,
   useState,
+  lazy,
+  Suspense,
 } from "react";
 import {
   ArrowRight,
@@ -45,8 +47,9 @@ import { navigateTo } from "../navigation";
 import "./staff-shell.css";
 import "./staff-navigation.css";
 
-type Page = "results" | "start" | "surveys" | "dialogue" | "review" | "insights" | "device" | "knowledge" | "accounts" | "guide" | "topic-display";
-const accountPages: Page[] = ["accounts", "guide", "topic-display"];
+type Page = "results" | "start" | "surveys" | "dialogue" | "review" | "insights" | "device" | "knowledge" | "accounts" | "guide" | "topic-display" | "diagnostics";
+const DiagnosticsPage = lazy(() => import("./DiagnosticsPage"));
+const accountPages: Page[] = ["accounts", "guide", "topic-display", "diagnostics"];
 const managedPages: Page[] = ["start", "surveys", "device", ...accountPages];
 const labels: Record<Page, string> = {
   results: "意見",
@@ -60,6 +63,7 @@ const labels: Record<Page, string> = {
   accounts: "職員と権限",
   guide: "案内役の設定",
   "topic-display": "分類の表示",
+  diagnostics: "運用状況",
 };
 const primaryNav = [
   { page: "results", label: "意見", icon: LayoutGrid, tab: undefined },
@@ -70,6 +74,7 @@ const primaryNav = [
 const analysisTab = () => new URLSearchParams(window.location.search).get("tab");
 const pageFromUrl = (): Page => {
   const part = window.location.pathname.split("/")[2];
+  if (part === "diagnostics") return part;
   if (part === "conversations") return "dialogue";
   if (part === "overview") return "insights";
   if (part === "surveys" || part === "review" || part === "insights" || part === "device" || part === "results" || part === "start" || part === "knowledge" || part === "accounts" || part === "guide" || part === "topic-display") return part;
@@ -91,6 +96,7 @@ export default function AdminApp() {
     [loadedScope, setLoadedScope] = useState<string | null>(null),
     [loadError, setLoadError] = useState("");
   const [signingOut, setSigningOut] = useState(false);
+  const [opsAvailable, setOpsAvailable] = useState(false);
   const [showActions, setShowActions] = useState(false);
   const [insightsTab, setInsightsTab] = useState(analysisTab);
   const deviceRestricted = staffOnly && page === "device";
@@ -206,10 +212,11 @@ export default function AdminApp() {
     setLoadedScope(page + ":" + surveyId);
   }, [surveyId, page, account, missingSurvey]);
   useEffect(() => {
-    void api<{ ai_mode: string; generation_enabled?: boolean }>("/health")
+    void api<{ ai_mode: string; generation_enabled?: boolean; ops_available?: boolean }>("/health")
       .then(h => {
         setMode(h.ai_mode);
         setGenerationEnabled(h.generation_enabled !== false);
+        setOpsAvailable(h.ops_available === true);
       })
       .catch((e) => setError(e.message));
   }, []);
@@ -242,7 +249,7 @@ export default function AdminApp() {
       setBusy(false);
     }
   };
-  const canSelectSurvey = allowedPage && page !== "device" && page !== "start" && page !== "accounts" && page !== "guide";
+  const canSelectSurvey = allowedPage && page !== "device" && page !== "start" && page !== "accounts" && page !== "guide" && page !== "diagnostics";
   async function signOut() {
     if (!logout || signingOut) return;
     setSigningOut(true);
@@ -285,6 +292,7 @@ export default function AdminApp() {
               {account && <button type="button" aria-current={page === "guide" ? "page" : undefined} disabled={busy} onClick={() => navigate("guide")}><MessageCircle size={16} aria-hidden="true" />{labels.guide}</button>}
               {account && <button type="button" aria-current={page === "topic-display" ? "page" : undefined} disabled={busy} onClick={() => navigate("topic-display")}><LayoutGrid size={16} aria-hidden="true" />{labels["topic-display"]}</button>}
               {account && <button type="button" disabled={busy} onClick={() => navigate("accounts")}><ShieldCheck size={16} aria-hidden="true" />{labels.accounts}</button>}
+              {account && opsAvailable && <button type="button" aria-current={page === "diagnostics" ? "page" : undefined} onClick={() => navigate("diagnostics")}><ChartNoAxesColumn size={16} aria-hidden="true" />{labels.diagnostics}</button>}
             </div>}
             <div className="staff-more-group">
               {!staffOnly && <a href={surveyId ? `/visit/${encodeURIComponent(surveyId)}` : "/visit"}><ExternalLink size={16} aria-hidden="true" />来訪者画面</a>}
@@ -327,6 +335,7 @@ export default function AdminApp() {
           {page === "results" && <ResultsPage key={surveyId} surveyId={surveyId} demoMode={mode === "demo"} generationEnabled={generationEnabled} onStart={canManage ? () => navigate("start") : undefined} />}
           {page === "start" && allowedPage && <PurposeStart surveys={surveys} generationEnabled={generationEnabled} demoMode={mode === "demo"} onCreated={survey => { setSurveys(items => [survey, ...items.filter(item => item.id !== survey.id)]); setSurveyId(survey.id); }} />}
           {page === "accounts" && allowedPage && <StaffAccounts />}
+          {page === "diagnostics" && allowedPage && <Suspense fallback={<p role="status">取得しています</p>}><DiagnosticsPage surveys={surveys} /></Suspense>}
           {page === "guide" && allowedPage && account && <FacilityGuide key={account.facility_id} surveys={surveys} selectedSurveyId={surveyId} />}
           {page === "topic-display" && allowedPage && account && <TopicDisplaySettings key={surveyId} surveyId={surveyId} />}
           {page === "knowledge" && <KnowledgePage key={surveyId} survey={selectedSurvey} demoMode={mode === "demo"} />}

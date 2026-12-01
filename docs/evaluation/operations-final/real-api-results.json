@@ -1,0 +1,824 @@
+{
+  "fixture_sha256": "beeed397e94f0b91fe8398cda4fd07a5bbcdc803dbd0b4712787e82774419d59",
+  "run_date": "2026-12-01",
+  "provenance": {
+    "scope": "Fictional conversations and documents; live model API via the private development build before public port",
+    "stack": "Application API, PostgreSQL, independent Worker, local EmbeddingGemma",
+    "requested_turns": 5,
+    "approved_maximum_requests": 22,
+    "approved_reservation_usd": 1.8,
+    "api_retries": 0
+  },
+  "observed_scopes": {
+    "facility": {
+      "spans": 79,
+      "spans_without_survey": 13,
+      "known_dropped_spans": 0,
+      "last_write_failure_observed": false,
+      "response_latency": {
+        "name": "turn.request",
+        "count": 5,
+        "p50_ms": 8006.427,
+        "p95_ms": 10705.333
+      },
+      "usage": {
+        "requests": 14,
+        "denied": 0,
+        "token_usage_known": 14,
+        "reservation_known": 14,
+        "estimate_known": 14,
+        "input_tokens": 27728,
+        "output_tokens": 5150,
+        "reserved_usd": 0.526504125,
+        "estimate_usd": 0.0964832,
+        "billed_usd": null,
+        "cached_tokens": 8861,
+        "reasoning_tokens": 123
+      }
+    },
+    "survey": {
+      "spans": 66,
+      "spans_without_survey": 13,
+      "known_dropped_spans": 0,
+      "last_write_failure_observed": false,
+      "response_latency": {
+        "name": "turn.request",
+        "count": 5,
+        "p50_ms": 8006.427,
+        "p95_ms": 10705.333
+      },
+      "usage": {
+        "requests": 12,
+        "denied": 0,
+        "token_usage_known": 12,
+        "reservation_known": 12,
+        "estimate_known": 12,
+        "input_tokens": 25823,
+        "output_tokens": 5102,
+        "reserved_usd": 0.471409125,
+        "estimate_usd": 0.0921932,
+        "billed_usd": null,
+        "cached_tokens": 8861,
+        "reasoning_tokens": 123
+      }
+    }
+  },
+  "checks": {
+    "ledger_to_observation_ids_matched": 14,
+    "citation_excerpts_match_visitor_messages": true
+  },
+  "tasks": [
+    {
+      "task": "dialogue",
+      "model": "gpt-6.2-sol",
+      "effort": "low",
+      "calls": 5,
+      "states": {
+        "succeeded": 5
+      },
+      "reserved_usd": 0.1804925,
+      "input_tokens": 8647,
+      "output_tokens": 511,
+      "usage_known": 5,
+      "api_ms": [
+        5931.1,
+        4814.7,
+        4565.9,
+        4561.0,
+        4683.2
+      ]
+    },
+    {
+      "task": "extract",
+      "model": "gpt-6.2-sol",
+      "effort": "low",
+      "calls": 2,
+      "states": {
+        "succeeded": 2
+      },
+      "reserved_usd": 0.1678175,
+      "input_tokens": 7710,
+      "output_tokens": 2378,
+      "usage_known": 2,
+      "api_ms": [
+        16777.3,
+        16969.7
+      ]
+    },
+    {
+      "task": "guidance",
+      "model": "gpt-6.2-sol",
+      "effort": "medium",
+      "calls": 1,
+      "states": {
+        "succeeded": 1
+      },
+      "reserved_usd": 0.0377725,
+      "input_tokens": 1809,
+      "output_tokens": 236,
+      "usage_known": 1,
+      "api_ms": [
+        5667.9
+      ]
+    },
+    {
+      "task": "knowledge_assess",
+      "model": "gpt-6-luna",
+      "effort": "low",
+      "calls": 3,
+      "states": {
+        "succeeded": 3
+      },
+      "reserved_usd": 0.003881625,
+      "input_tokens": 3752,
+      "output_tokens": 352,
+      "usage_known": 3,
+      "api_ms": [
+        2889.8,
+        2964.7,
+        2335.8
+      ]
+    },
+    {
+      "task": "semantic_group",
+      "model": "gpt-6.2-sol",
+      "effort": "medium",
+      "calls": 2,
+      "states": {
+        "succeeded": 2
+      },
+      "reserved_usd": 0.055095,
+      "input_tokens": 1905,
+      "output_tokens": 48,
+      "usage_known": 2,
+      "api_ms": [
+        2392.0,
+        2750.8
+      ]
+    },
+    {
+      "task": "summary",
+      "model": "gpt-6.2-sol",
+      "effort": "low",
+      "calls": 1,
+      "states": {
+        "succeeded": 1
+      },
+      "reserved_usd": 0.081445,
+      "input_tokens": 3905,
+      "output_tokens": 1625,
+      "usage_known": 1,
+      "api_ms": [
+        19869.5
+      ]
+    }
+  ],
+  "sessions": [
+    {
+      "search": "Hybrid",
+      "turns": [
+        {
+          "input": "星座模型を回していると時間を忘れちゃいました。途中で腰を下ろせる椅子がもう少し欲しかったです。",
+          "response": "星座模型、自分で回しながら眺められるのが面白そうですね。途中でちょっと腰を下ろせる椅子があると、休みながらゆっくり楽しめそうです。",
+          "http_ms": 5991.97,
+          "respond_ms": 5973.618,
+          "route": "hearing",
+          "method": "integrated",
+          "retrieval": {},
+          "sources": [],
+          "processing": [
+            {
+              "step": "turn.receive",
+              "outcome": "ok",
+              "ms": 4.6
+            },
+            {
+              "step": "turn.reply",
+              "outcome": "ok",
+              "ms": 5968.88,
+              "attempts": 1,
+              "route": "hearing",
+              "method": "integrated"
+            },
+            {
+              "step": "turn.request",
+              "outcome": "ok",
+              "ms": 5973.62,
+              "attempts": 1,
+              "route": "hearing",
+              "method": "integrated"
+            },
+            {
+              "step": "turn.route",
+              "outcome": "ok",
+              "ms": 5958.7,
+              "route": "hearing",
+              "method": "integrated"
+            },
+            {
+              "step": "provider.call",
+              "outcome": "ok",
+              "ms": 5938.54,
+              "task": "dialogue"
+            },
+            {
+              "step": "turn.save",
+              "outcome": "ok",
+              "ms": 9.4
+            }
+          ]
+        },
+        {
+          "input": "団体で休憩所に寄りたいんです。休憩所はどこですか？ 予約は要りますか？",
+          "response": "そうだったんですね。\n休憩所は東入口にありますよ。\nただし、団体での利用には事前予約が必要です。",
+          "http_ms": 10616.04,
+          "respond_ms": 10599.546,
+          "route": "guidance",
+          "method": "integrated",
+          "retrieval": {
+            "retrieval_policy": "hybrid",
+            "retrieval_attempts": 1,
+            "search_method": "bm25",
+            "embedding_status": "warming",
+            "fallback_reason": "required_condition_preserved",
+            "answer_status": "verified",
+            "answer_mode": "natural_with_source_condition"
+          },
+          "sources": [
+            {
+              "title": "休憩所の場所と団体利用",
+              "quote": "休憩所は東入口にあります。ただし、団体での利用には事前予約が必要です。"
+            }
+          ],
+          "processing": [
+            {
+              "step": "turn.request",
+              "outcome": "fallback",
+              "ms": 10599.55,
+              "attempts": 1,
+              "route": "guidance",
+              "method": "integrated",
+              "reason": "unknown"
+            },
+            {
+              "step": "turn.receive",
+              "outcome": "ok",
+              "ms": 6.2
+            },
+            {
+              "step": "turn.route",
+              "outcome": "ok",
+              "ms": 4860.2,
+              "route": "guidance",
+              "method": "integrated"
+            },
+            {
+              "step": "turn.reply",
+              "outcome": "fallback",
+              "ms": 10593.1,
+              "attempts": 1,
+              "route": "guidance",
+              "method": "integrated",
+              "reason": "unknown"
+            },
+            {
+              "step": "provider.call",
+              "outcome": "ok",
+              "ms": 4828.75,
+              "task": "dialogue"
+            },
+            {
+              "step": "rag.search",
+              "outcome": "fallback",
+              "ms": 22.26,
+              "method": "hybrid"
+            },
+            {
+              "step": "guidance",
+              "outcome": "fallback",
+              "ms": 5720.83,
+              "reason": "unknown",
+              "attempts": 1
+            },
+            {
+              "step": "rag.answer_options",
+              "outcome": "ok",
+              "ms": 6.15
+            },
+            {
+              "step": "guidance.generate",
+              "outcome": "ok",
+              "ms": 5692.2,
+              "reason": "unknown"
+            },
+            {
+              "step": "provider.call",
+              "outcome": "ok",
+              "ms": 5676.53,
+              "task": "guidance"
+            },
+            {
+              "step": "turn.save",
+              "outcome": "ok",
+              "ms": 11.7
+            },
+            {
+              "step": "guidance.verify",
+              "outcome": "ok",
+              "ms": 1.41,
+              "reason": "unknown"
+            }
+          ]
+        }
+      ],
+      "extraction": "organized",
+      "opinions": [
+        {
+          "summary": "星座模型を回していると時間を忘れるほど夢中になった。",
+          "category": "展示体験",
+          "state": "included",
+          "evidence": [
+            "星座模型を回していると時間を忘れちゃいました。"
+          ],
+          "matched": true
+        },
+        {
+          "summary": "見学の途中で腰を下ろせる椅子がもう少し欲しかった。",
+          "category": "休憩設備",
+          "state": "included",
+          "evidence": [
+            "途中で腰を下ろせる椅子がもう少し欲しかったです。"
+          ],
+          "matched": true
+        },
+        {
+          "summary": "団体で立ち寄りたい休憩所の場所を尋ねている。",
+          "category": "案内",
+          "state": "included",
+          "evidence": [
+            "団体で休憩所に寄りたいんです。休憩所はどこですか？"
+          ],
+          "matched": true
+        },
+        {
+          "summary": "団体で休憩所に立ち寄る際に予約が必要かを尋ねている。",
+          "category": "案内",
+          "state": "included",
+          "evidence": [
+            "団体で休憩所に寄りたいんです。",
+            "予約は要りますか？"
+          ],
+          "matched": true
+        }
+      ]
+    },
+    {
+      "search": "Agentic",
+      "turns": [
+        {
+          "input": "立ったまま順番を待つのが長くて。列の途中に座れる場所を増やしてほしいです。",
+          "response": "順番を待ちながら、列を離れずに腰を下ろせる場所があると助かりますね。お聞かせくださってありがとうございます。",
+          "http_ms": 4628.32,
+          "respond_ms": 4611.75,
+          "route": "hearing",
+          "method": "integrated",
+          "retrieval": {},
+          "sources": [],
+          "processing": [
+            {
+              "step": "turn.receive",
+              "outcome": "ok",
+              "ms": 5.9
+            },
+            {
+              "step": "turn.request",
+              "outcome": "ok",
+              "ms": 4611.75,
+              "attempts": 1,
+              "route": "hearing",
+              "method": "integrated"
+            },
+            {
+              "step": "turn.route",
+              "outcome": "ok",
+              "ms": 4592.9,
+              "route": "hearing",
+              "method": "integrated"
+            },
+            {
+              "step": "turn.reply",
+              "outcome": "ok",
+              "ms": 4605.63,
+              "attempts": 1,
+              "route": "hearing",
+              "method": "integrated"
+            },
+            {
+              "step": "provider.call",
+              "outcome": "ok",
+              "ms": 4576.45,
+              "task": "dialogue"
+            },
+            {
+              "step": "turn.save",
+              "outcome": "ok",
+              "ms": 12.4
+            }
+          ]
+        },
+        {
+          "input": "友達が夜空デッキって呼んでました。夜空デッキは何時まで使えますか？",
+          "response": "登録された案内では、その情報を確認できませんでした。",
+          "http_ms": 8024.54,
+          "respond_ms": 8006.427,
+          "route": "guidance",
+          "method": "integrated",
+          "retrieval": {
+            "retrieval_policy": "agentic",
+            "retrieval_attempts": 1,
+            "evidence_status": "sufficient",
+            "search_method": "hybrid_rrf",
+            "embedding_status": "ready",
+            "fallback_reason": "no_eligible_statements",
+            "answer_status": "held"
+          },
+          "sources": [],
+          "processing": [
+            {
+              "step": "turn.receive",
+              "outcome": "ok",
+              "ms": 6.2
+            },
+            {
+              "step": "turn.request",
+              "outcome": "held",
+              "ms": 8006.43,
+              "attempts": 1,
+              "route": "guidance",
+              "method": "integrated",
+              "reason": "no_eligible_statements"
+            },
+            {
+              "step": "turn.reply",
+              "outcome": "held",
+              "ms": 8000.07,
+              "attempts": 1,
+              "route": "guidance",
+              "method": "integrated",
+              "reason": "no_eligible_statements"
+            },
+            {
+              "step": "turn.route",
+              "outcome": "ok",
+              "ms": 4588.0,
+              "route": "guidance",
+              "method": "integrated"
+            },
+            {
+              "step": "provider.call",
+              "outcome": "ok",
+              "ms": 4569.04,
+              "task": "dialogue"
+            },
+            {
+              "step": "rag.search",
+              "outcome": "ok",
+              "ms": 483.19,
+              "method": "hybrid"
+            },
+            {
+              "step": "guidance",
+              "outcome": "held",
+              "ms": 3402.79,
+              "reason": "no_eligible_statements",
+              "attempts": 1
+            },
+            {
+              "step": "embedding.query",
+              "outcome": "ok",
+              "ms": 296.04
+            },
+            {
+              "step": "rag.assess",
+              "outcome": "ok",
+              "ms": 2908.71,
+              "route": "sufficient"
+            },
+            {
+              "step": "provider.call",
+              "outcome": "ok",
+              "ms": 2899.38,
+              "task": "knowledge_assess"
+            },
+            {
+              "step": "rag.answer_options",
+              "outcome": "ok",
+              "ms": 6.02
+            },
+            {
+              "step": "guidance.verify",
+              "outcome": "held",
+              "ms": 0.73,
+              "reason": "no_eligible_statements"
+            },
+            {
+              "step": "turn.save",
+              "outcome": "ok",
+              "ms": 9.0
+            }
+          ]
+        },
+        {
+          "input": "そこに携帯電話の充電器は何台ありますか？",
+          "response": "登録された案内では、その情報を確認できませんでした。",
+          "http_ms": 10724.62,
+          "respond_ms": 10705.333,
+          "route": "guidance",
+          "method": "integrated",
+          "retrieval": {
+            "retrieval_policy": "agentic",
+            "retrieval_attempts": 2,
+            "evidence_status": "insufficient",
+            "search_method": "bm25",
+            "embedding_status": "skipped",
+            "fallback_reason": "no_evidence",
+            "answer_status": "held"
+          },
+          "sources": [],
+          "processing": [
+            {
+              "step": "turn.receive",
+              "outcome": "ok",
+              "ms": 8.4
+            },
+            {
+              "step": "turn.request",
+              "outcome": "held",
+              "ms": 10705.33,
+              "attempts": 1,
+              "route": "guidance",
+              "method": "integrated",
+              "reason": "no_evidence"
+            },
+            {
+              "step": "turn.reply",
+              "outcome": "held",
+              "ms": 10696.8,
+              "attempts": 1,
+              "route": "guidance",
+              "method": "integrated",
+              "reason": "no_evidence"
+            },
+            {
+              "step": "turn.route",
+              "outcome": "ok",
+              "ms": 4712.7,
+              "route": "guidance",
+              "method": "integrated"
+            },
+            {
+              "step": "provider.call",
+              "outcome": "ok",
+              "ms": 4695.99,
+              "task": "dialogue"
+            },
+            {
+              "step": "rag.search",
+              "outcome": "ok",
+              "ms": 617.82,
+              "method": "hybrid"
+            },
+            {
+              "step": "guidance",
+              "outcome": "held",
+              "ms": 5975.93,
+              "reason": "no_evidence",
+              "attempts": 2
+            },
+            {
+              "step": "embedding.query",
+              "outcome": "ok",
+              "ms": 263.51
+            },
+            {
+              "step": "rag.assess",
+              "outcome": "ok",
+              "ms": 2983.82,
+              "route": "retry"
+            },
+            {
+              "step": "provider.call",
+              "outcome": "ok",
+              "ms": 2971.44,
+              "task": "knowledge_assess"
+            },
+            {
+              "step": "rag.search",
+              "outcome": "ok",
+              "ms": 11.95,
+              "method": "keyword"
+            },
+            {
+              "step": "rag.assess",
+              "outcome": "held",
+              "ms": 2352.44,
+              "route": "insufficient"
+            },
+            {
+              "step": "provider.call",
+              "outcome": "ok",
+              "ms": 2343.67,
+              "task": "knowledge_assess"
+            },
+            {
+              "step": "turn.save",
+              "outcome": "ok",
+              "ms": 7.9
+            },
+            {
+              "step": "guidance.verify",
+              "outcome": "held",
+              "ms": 0.7,
+              "reason": "no_evidence"
+            }
+          ]
+        }
+      ],
+      "extraction": "organized",
+      "opinions": [
+        {
+          "summary": "立ったまま順番を待つ時間が長かった。",
+          "category": "休憩設備",
+          "state": "included",
+          "evidence": [
+            "立ったまま順番を待つのが長くて。"
+          ],
+          "matched": true
+        },
+        {
+          "summary": "列の途中に座れる場所を増やしてほしい。",
+          "category": "休憩設備",
+          "state": "included",
+          "evidence": [
+            "列の途中に座れる場所を増やしてほしいです。"
+          ],
+          "matched": true
+        },
+        {
+          "summary": "友達が「夜空デッキ」と呼んでいた場所は、何時まで利用できますか？",
+          "category": "案内",
+          "state": "included",
+          "evidence": [
+            "友達が夜空デッキって呼んでました。夜空デッキは何時まで使えますか？"
+          ],
+          "matched": true
+        },
+        {
+          "summary": "友達が「夜空デッキ」と呼んでいた場所に、携帯電話の充電器は何台ありますか？",
+          "category": "案内",
+          "state": "included",
+          "evidence": [
+            "友達が夜空デッキって呼んでました。夜空デッキは何時まで使えますか？",
+            "そこに携帯電話の充電器は何台ありますか？"
+          ],
+          "matched": true
+        }
+      ]
+    }
+  ],
+  "semantic_grouping": {
+    "decisions": {
+      "uncertain": 2,
+      "succeeded": 1
+    },
+    "topics": [
+      {
+        "label": "途中で座れる場所への要望",
+        "members": 2
+      },
+      {
+        "label": "団体で立ち寄る休憩所の案内",
+        "members": 2
+      },
+      {
+        "label": "「夜空デッキ」と呼ばれた場所の案内",
+        "members": 2
+      }
+    ]
+  },
+  "staff_summary": {
+    "job_state": "succeeded",
+    "state": "current",
+    "claims": [
+      {
+        "kind": "overview",
+        "text": "星座模型に夢中になった体験と、立ったままの順番待ちや座れる場所への要望があり、団体で使う休憩所はどこで予約が必要か、「夜空デッキ」は何時まで使え、携帯電話の充電器は何台あるかという質問もあります。",
+        "interpretation_type": "direct"
+      },
+      {
+        "kind": "difference",
+        "text": "途中で座れる場所を増やしてほしいという点は共通しますが、椅子を求める発言では具体的な場所が示されず、列で座れる場所を求める発言でもどの列かは不明です。",
+        "interpretation_type": "commonality"
+      },
+      {
+        "kind": "uncertainty",
+        "text": "「夜空デッキ」は友人が使っていた呼び名で、正式名称かどうかは発言から確認できません。",
+        "interpretation_type": "direct"
+      }
+    ]
+  },
+  "offline_changes_to_new_guidance": [
+    {
+      "case": "generation",
+      "question": "休憩所はどこですか？ 予約は要りますか？",
+      "claims": [
+        {
+          "quote": "休憩所は東入口にあります。",
+          "proposed": "休憩所は東入口にありますよ。"
+        },
+        {
+          "quote": "ただし、団体での利用には事前予約が必要です。",
+          "proposed": "団体で休憩所を利用するには、事前予約が必要です。"
+        }
+      ],
+      "rendering": "natural_with_source_condition",
+      "reason": "required_condition_preserved",
+      "rendered": "そうだったんですね。\n休憩所は東入口にありますよ。\nただし、団体での利用には事前予約が必要です。",
+      "changed_fact_blocked": null
+    },
+    {
+      "case": "wrong_place",
+      "question": "休憩所はどこですか？ 予約は要りますか？",
+      "claims": [
+        {
+          "quote": "休憩所は東入口にあります。",
+          "proposed": "休憩所は別館にあります。"
+        },
+        {
+          "quote": "ただし、団体での利用には事前予約が必要です。",
+          "proposed": "団体で休憩所を利用するには、事前予約が必要です。"
+        }
+      ],
+      "rendering": "sealed_fallback",
+      "reason": "claim_not_equivalent",
+      "rendered": "そうだったんですね。\n資料の案内では「休憩所は東入口にあります。ただし、団体での利用には事前予約が必要です。」",
+      "changed_fact_blocked": true
+    },
+    {
+      "case": "wrong_condition",
+      "question": "休憩所はどこですか？ 予約は要りますか？",
+      "claims": [
+        {
+          "quote": "休憩所は東入口にあります。",
+          "proposed": "休憩所は東入口にありますよ。"
+        },
+        {
+          "quote": "ただし、団体での利用には事前予約が必要です。",
+          "proposed": "団体で利用する場合も事前予約は不要です。"
+        }
+      ],
+      "rendering": "natural_with_source_condition",
+      "reason": "required_condition_preserved",
+      "rendered": "そうだったんですね。\n休憩所は東入口にありますよ。\nただし、団体での利用には事前予約が必要です。",
+      "changed_fact_blocked": true
+    }
+  ],
+  "worker_timing": [
+    {
+      "task": "extraction",
+      "count": 2,
+      "p50_ms": 16925.206,
+      "p95_ms": 17099.971,
+      "queue_known": 2,
+      "queue_p95_ms": 25563.579
+    },
+    {
+      "task": "summary",
+      "count": 1,
+      "p50_ms": 20041.277,
+      "p95_ms": 20041.277,
+      "queue_known": 1,
+      "queue_p95_ms": 851.308
+    }
+  ],
+  "offline_fixed_time_checks": [
+    {
+      "question": "休憩所は何時まで使えますか？",
+      "quote": "休憩所の利用時間は9時から16時30分です。",
+      "proposed": "休憩所は午後4時半まで使えますよ。",
+      "rendering": "natural",
+      "reason": null,
+      "rendered": "休憩所は午後4時半まで使えますよ。",
+      "citations": 1
+    },
+    {
+      "question": "休憩所は何時まで使えますか？",
+      "quote": "休憩所の利用時間は9時から16時30分です。",
+      "proposed": "休憩所は15時30分まで使えますよ。",
+      "rendering": "sealed_fallback",
+      "reason": "claim_not_equivalent",
+      "rendered": "休憩所の利用時間は9時から16時30分です。",
+      "citations": 1
+    }
+  ]
+}

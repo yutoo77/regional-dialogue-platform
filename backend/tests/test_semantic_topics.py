@@ -4,11 +4,13 @@ import pytest
 
 from backend.app import semantic_topics
 from backend.app.observations import classify_observation
+from backend.app.ops_overview import read_overview
 from backend.app.pg_store import PostgresStore
 from backend.app.providers import DemoProvider
 from backend.app.retrieval import OllamaEmbeddings
 from backend.app.semantic_topics import INDEX_VERSION, SemanticTopics
 from backend.app.service import Service, now
+from backend.app.telemetry import Diagnostics, provider_call, subject_id
 from backend.app.themes import EMBEDDING_METHOD, ThemeService
 
 
@@ -102,12 +104,14 @@ def test_semantic_adjudication_checks_fresh_evidence_and_preserves_staff_choices
     try:
         service = Service(store, DemoProvider())
         survey = start(service, "架空の図書館")
+        facility = survey["facility_id"]
+        another = start(service, "同じ図書館の別調査", facility_id=facility)
         foreign = start(service, "架空の別施設")
         first = "予約図書を受け取る棚の番号が大きく、読みやすかったです。"
         second = "予約した本を取る所で、棚の数字がなかなか見つからなかったです。"
-        saved_opinion(service, survey["id"], "first", first, "appreciation", category="案内")
+        first_opinion = saved_opinion(service, survey["id"], "first", first, "appreciation", category="案内")
         saved_opinion(service, foreign["id"], "foreign", second, category="案内")
-        saved_opinion(service, survey["id"], "second", second, category="その他")
+        second_opinion = saved_opinion(service, survey["id"], "second", second, category="その他")
 
         class Judge:
             calls = 0
@@ -118,6 +122,9 @@ def test_semantic_adjudication_checks_fresh_evidence_and_preserves_staff_choices
 
             def assess_semantic_topic(self, payload):
                 self.calls += 1
+                provider_call({"call_id": "a" * 32, "task": "semantic_group", "model": "test-model",
+                               "settings": self.task_metadata("semantic_group")},
+                              state="succeeded", usage={"prompt_tokens": 20, "completion_tokens": 8}, reserved=.01)
                 assert payload["incoming"]["quotes"] == [second]
                 option, = payload["options"]
                 supported, = option["observations"]
@@ -131,10 +138,31 @@ def test_semantic_adjudication_checks_fresh_evidence_and_preserves_staff_choices
                         "relation": "same_issue", "label": "予約本の棚番号"}
 
         judge = Judge()
+        ops = Diagnostics(store, data_mode="demo")
         indexer = SemanticTopics(store, FixtureEncoder(), judge)
+        indexer.ops = ops
         for _ in range(3):
             assert indexer.step() == 1
         assert judge.calls == 1
+        subject = subject_id(second_opinion["conversation_id"])
+        spans = {row["name"]: row for row in ops.rows(facility, survey=survey["id"], subject=subject)}
+        assert set(spans) == {"semantic.judge", "provider.call", "semantic.commit"}
+        root = spans["semantic.judge"]
+        for name in ("provider.call", "semantic.commit"):
+            assert spans[name]["parent_id"] == root["span_id"]
+            assert spans[name]["trace_id"] == root["trace_id"]
+        assert all(row["survey_id"] == survey["id"] and row["subject"] == subject for row in spans.values())
+        usage_scope = dict(hours=24, data_mode="demo", worker_mode="external", view="usage")
+        for survey_filter, subject_filter in ((None, None), (survey["id"], None), (survey["id"], subject)):
+            report = read_overview(ops, facility, survey=survey_filter, subject=subject_filter, **usage_scope)
+            assert report["usage"]["requests"] == 1 and report["usage"]["reserved_usd"] == .01
+        for facility, survey_filter, subject_filter in (
+            (facility, another["id"], None),
+            (facility, survey["id"], subject_id(first_opinion["conversation_id"])),
+            (foreign["facility_id"], foreign["id"], None),
+        ):
+            report = read_overview(ops, facility, survey=survey_filter, subject=subject_filter, **usage_scope)
+            assert report["usage"]["requests"] == 0
         with store.connection() as conn:
             attempt, = store.select(conn, "theme_assessment", survey_id=survey["id"])
             assert attempt["state"] == ("linked" if outcome == "link" else outcome)

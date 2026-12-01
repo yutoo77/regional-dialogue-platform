@@ -36,6 +36,8 @@ jobs:
         env:
           RDP_TEST_DATABASE_URL: 'host=127.0.0.1 port=55439 dbname=rdp_ci_test user=rdp_ci password=rdp_ci_fixture'
       - run: .venv/bin/python -m evaluation.cli preflight
+      - run: .venv/bin/python -m evaluation.ops run --repeats 1 --guard --output "$RUNNER_TEMP/rdp-ops.json"
+      - run: .venv/bin/python -m evaluation.ops_catalog --repeats 1 --guard --output "$RUNNER_TEMP/rdp-ops-catalog.json"
       - run: .venv/bin/python scripts/verify-published-evidence.py
       - run: .venv/bin/python -m pip check
       - run: npm ci
@@ -52,6 +54,7 @@ jobs:
     env:
       COMPOSE_PROJECT_NAME: rdp-ci-smoke
       RDP_COMPOSE_PORT: 18066
+      RDP_OPS_ENABLED: "true"
     steps:
       - uses: actions/checkout@v4
         with:
