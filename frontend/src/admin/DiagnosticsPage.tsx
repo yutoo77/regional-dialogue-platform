@@ -119,8 +119,8 @@ function DocumentList({ page, scope, onPage }: { page: Page<CurrentDocument>; sc
       <a className="ops-row" href={targetHref('/admin/knowledge', scope, { source_id: item.source_id, revision_id: item.revision_id, freshness: 'expired' })}>
         <span><strong>{item.title}</strong><small>{item.version != null ? `第${item.version}版 · ` : ''}{item.effective_to}まで</small></span><ChevronRight size={17} aria-hidden="true" />
       </a>
-    </li>)}</ul> : <p className="ops-note">{page.total ? 'このページに資料はありません。' : '現在、期限切れの案内資料はありません。'}</p>}
-    {page.total > 1 && <a className="text-button ops-target-link" href={targetHref('/admin/knowledge', scope, { freshness: 'expired' })}>期限切れの資料だけを見る<ChevronRight size={16} aria-hidden="true" /></a>}
+    </li>)}</ul> : <p className="ops-note">{page.total ? 'このページに資料はありません。' : '期限切れの資料はありません。'}</p>}
+    {page.total > 1 && <a className="text-button ops-target-link" href={targetHref('/admin/knowledge', scope, { freshness: 'expired' })}>案内資料で開く<ChevronRight size={16} aria-hidden="true" /></a>}
     <Pager page={page.page} pageSize={page.page_size} total={page.total} onPage={onPage} />
   </>;
 }
@@ -134,7 +134,7 @@ function JobList({ page, scope, onPage }: { page: Page<CurrentJob>; scope: OpsSc
         href={targetHref('/admin/conversations', scope, { survey_id: item.survey_id, conversation_id: item.conversation_id, ops_job: item.job_id })}>
         {content}<ChevronRight size={17} aria-hidden="true" />
       </a> : <div className="ops-row">{content}</div>}</li>;
-    })}</ul> : <p className="ops-note">{page.total ? 'このページに処理はありません。' : '現在、確認が必要な意見整理はありません。'}</p>}
+    })}</ul> : <p className="ops-note">{page.total ? 'このページに処理はありません。' : '対応が必要な処理はありません。'}</p>}
     <Pager page={page.page} pageSize={page.page_size} total={page.total} onPage={onPage} />
   </>;
 }
@@ -207,8 +207,8 @@ export default function DiagnosticsPage({ surveys }: { surveys: Pick<Survey, 'id
   const traces = useOpsRequest<TracePage>(tracesPath, revision);
   const detail = useOpsRequest<Detail>(scope.trace ? `/ops/traces/${encodeURIComponent(scope.trace)}?${traceParams}` : '', revision);
   const wait = waitLabel(data?.jobs.oldest_waiting_seconds ?? data?.oldest_waiting_seconds);
-  const summaryState = current?.failed || data?.state === 'unknown' ? '現在の状況を確認できません' :
-    data?.state === 'partial' ? '状況の一部を確認できません' : data?.state === 'clear' ? '確認が必要な項目はありません' : '';
+  const summaryState = current?.failed ? '運用状況を取得できません' : data?.state === 'unknown' ? '運用記録なし' :
+    data?.state === 'partial' ? '状況の一部を確認できません' : data?.state === 'clear' ? '対応事項なし' : '';
   const chooseTrace = (id: string, opener?: HTMLButtonElement) => {
     historyOpener.current = opener?.id ?? '';
     change({ trace: id });
@@ -234,12 +234,14 @@ export default function DiagnosticsPage({ surveys }: { surveys: Pick<Survey, 'id
         <ul className="ops-work-rows" aria-label="運用項目">
           {panels.map(({ id, label, icon: Icon }) => {
             const count = id === 'documents' ? docCount : id === 'jobs' ? jobCount : undefined;
-            const description = id === 'documents' ? count ? '有効期限切れ' : count === 0 && data?.state !== 'unknown' && data?.state !== 'partial' ? '確認が必要な資料なし' : '' :
-              id === 'jobs' ? count ? wait ? `待機中 · 最長${wait}` : '確認が必要な処理' : count === 0 && data?.state !== 'unknown' && data?.state !== 'partial' ? '確認が必要な処理なし' : '' : id === 'usage' ? '応答時間・モデル・費用' : '';
+            let description = '';
+            if (id === 'documents' && count) description = '期限切れ';
+            if (id === 'jobs' && count) description = wait ? `待機中 · 最長${wait}` : '要確認';
+            if (id === 'usage') description = '応答時間・モデル・費用';
             const document = id === 'documents' && docCount === 1 ? data?.expired_sources.items[0] : undefined;
             const summary = <>
               <Icon size={19} aria-hidden="true" /><span><strong>{label}</strong>{description && <small>{description}</small>}</span>
-              {!!count && <span className="ops-count">{number.format(count)}件{id === 'jobs' && 'の処理'}</span>}<ChevronRight size={17} aria-hidden="true" />
+              {!!count && <span className="ops-count">{number.format(count)}件</span>}<ChevronRight size={17} aria-hidden="true" />
             </>;
             return <li key={id}>{document ? <a className="ops-row" ref={link => { rows.current[id] = link; }} aria-current={view === id ? 'true' : undefined}
               href={targetHref('/admin/knowledge', { ...scope, view: 'documents', page: 1, trace: '' },
@@ -260,7 +262,7 @@ export default function DiagnosticsPage({ surveys }: { surveys: Pick<Survey, 'id
         </div>
         {view === 'documents' && (documents?.data ? <DocumentList page={documents.data} scope={visibleScope} onPage={page => change({ view, page })} /> : loading(documents?.failed))}
         {view === 'jobs' && (jobs?.data ? <JobList page={jobs.data} scope={visibleScope} onPage={page => change({ view, page })} /> : loading(jobs?.failed))}
-        {(scope.view === 'history' || scope.view === 'usage') && <>
+        {!scope.trace && (scope.view === 'history' || scope.view === 'usage') && <>
           <div className="ops-history-filters">
             <label>期間 <select value={scope.hours} onChange={event => change({ hours: Number(event.target.value), trace: '', page: 1 })}>
               <option value={1}>直近1時間</option><option value={24}>直近24時間</option><option value={168}>直近7日間</option>

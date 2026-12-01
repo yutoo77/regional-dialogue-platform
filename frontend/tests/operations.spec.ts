@@ -93,10 +93,10 @@ async function environment(page: Page, role = 'admin') {
 test('operations links to a current revision and refreshes the same scope after a save', async ({ page }) => {
   const state = await environment(page);
   await page.goto('/admin/diagnostics?hours=168');
-  const docs = page.getByRole('link', { name: /案内資料 有効期限切れ 1件/ });
+  const docs = page.getByRole('link', { name: '案内資料 期限切れ 1件', exact: true });
   await expect(docs).toHaveAttribute('aria-current', 'true');
   await expect(page.getByRole('combobox', { name: '期間' })).not.toBeVisible();
-  await expect(page.getByRole('button', { name: /意見整理 待機中 · 最長9分 2件/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: '意見整理 待機中 · 最長9分 2件', exact: true })).toBeVisible();
   await docs.click();
   await expect(page.getByRole('heading', { name: source.title })).toBeFocused();
   await expect(page.getByText('現在の版 第2版 · 適用期間 2025-01-01〜2026-01-01')).toBeVisible();
@@ -110,7 +110,7 @@ test('operations links to a current revision and refreshes the same scope after 
   await expect(page.getByText('資料の第3版を保存しました。')).toBeVisible();
   await page.getByRole('link', { name: '運用状況へ戻る' }).click();
   await expect(page).toHaveURL(/\/admin\/diagnostics\?.*hours=168.*view=documents/);
-  await expect(page.getByText('現在、期限切れの案内資料はありません。')).toBeVisible();
+  await expect(page.getByText('期限切れの資料はありません。')).toBeVisible();
   expect(state.mutations).toEqual(['PUT']);
   expect(state.requests.filter(url => url.pathname.startsWith('/api/ops/current')).every(url => !url.searchParams.has('hours'))).toBe(true);
 });
@@ -154,6 +154,8 @@ test('history filters and pages in the server before drilling to evidence', asyn
   await expect.poll(() => state.requests.at(-1)?.searchParams.get('page')).toBe('2');
   await page.getByRole('button', { name: /収集設定.+失敗/ }).click();
   await expect(page.getByRole('heading', { name: '個別処理' })).toBeFocused();
+  await expect(page.getByRole('combobox', { name: '期間' })).not.toBeVisible();
+  await expect(page.getByRole('combobox', { name: '結果' })).not.toBeVisible();
   await expect(page.getByText('利用台帳を確認できず、モデルに送信していません')).toBeVisible();
   await expect(page.getByText(/元の会話の結果は別途確認してください/)).toBeVisible();
   const stage = page.locator('.ops-timeline summary').first();
@@ -166,6 +168,9 @@ test('history filters and pages in the server before drilling to evidence', asyn
   expect(detail?.searchParams.get('incident')).toBe('ledger_unavailable');
   await page.getByRole('button', { name: '処理履歴へ戻る' }).click();
   await expect(page.getByRole('button', { name: /収集設定.+失敗/ })).toBeFocused();
+  await expect(page.getByRole('combobox', { name: '期間' })).toHaveValue('168');
+  await expect(page.getByRole('combobox', { name: '結果' })).toHaveValue('failed');
+  await expect(page.getByRole('navigation', { name: 'ページ移動' })).toContainText('2 / 2');
   expect(state.mutations).toEqual([]);
 });
 
@@ -195,14 +200,17 @@ test('usage is directly reachable and scoped, with separate timings, provenance 
   await panel.locator('summary').filter({ hasText: 'fixture-model' }).click();
   await expect(panel.getByText('test-v1')).toBeVisible();
   await panel.getByText('利用明細', { exact: true }).click();
-  await expect(panel.getByText('0.045 USD · 取得 2 / 2件')).toBeVisible();
-  await expect(panel.getByText('0.002 USD · 取得 1 / 2件')).toBeVisible();
+  const spend = panel.locator('details').filter({ has: page.getByText('利用明細', { exact: true }) });
+  const reserved = spend.locator('dd').filter({ hasText: '0.045 USD' });
+  const estimated = spend.locator('dd').filter({ hasText: '0.002 USD' });
+  await expect(reserved.getByText('取得 2 / 2件', { exact: true })).toHaveCSS('display', 'block');
+  await expect(estimated.getByText('取得 1 / 2件', { exact: true })).toHaveCSS('display', 'block');
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await panel.getByLabel('期間').selectOption('168');
   await expect(panel.getByText('対象なし', { exact: true })).toBeVisible();
   await expect(panel.getByText('取得 0 / 0件', { exact: false })).toHaveCount(0);
   await panel.getByLabel('期間').selectOption('1');
-  await expect(panel.getByText('この期間の処理記録はありません。')).toBeVisible();
+  await expect(panel.getByText('この期間の記録はありません。')).toBeVisible();
   await expect(panel.getByText('集計に含まれない記録があります。')).toBeVisible();
   await expect(panel.getByText('推定費用', { exact: true })).not.toBeVisible();
   const usage = requests.filter(url => url.searchParams.get('view') === 'usage');
