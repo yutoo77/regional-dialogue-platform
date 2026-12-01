@@ -72,6 +72,14 @@ React／TypeScriptとFastAPIを使用し、ComposeではCaddyが同一オリジ�
 | 意味判定 | あらかじめ候補を提示した固定条件で24/24が期待と一致。候補取得から始める実運用の分類精度はこの値では分かりません。 [候補選択・判定・統合評価](docs/evaluation/orchestration-live-2026-11-30/README.md#抽出話題整理要約) |
 | 音声認識 | 日本語合成音声8本で、CPU SmallはCER 12.66%／中央値1.95秒、Mediumは15.19%／6.63秒、Turboは6.96%／9.53秒。WindowsネイティブのTurbo CUDA・int8_float16は6.96%／1.84秒。中央値はモデル準備済みの認識時間です。 [CPU比較](docs/evaluation/stt-cpu-final.md) · [GPU比較](docs/evaluation/stt-gpu-final.md) |
 
+## 管理者の運用と分析
+
+「運用状況」から期限切れの資料や滞留した意見整理を開けます。「処理履歴」は失敗・保留の理由と同じ会話の後続処理を、「利用状況」は期間内の応答時間、工程別・モデル別の遅さ、使用量、費用を調べる入口です。個別の工程は開始位置と長さで表示し、検索と応答生成がいつ起きたかを追えます。
+
+![架空施設の利用状況。工程ごとの中央値と95パーセンタイル](docs/screenshots/llmops-final/usage-pc.png)
+
+一覧を開くだけでも全工程をアプリへ転送していたことが、読み出し時間の比較から分かりました。架空の1施設・7日分の29,400工程で、一覧の集計は中央値410 msから38 msに短縮しました。利用状況では範囲内の全記録を分析対象にしています。 [実画面・測定条件・検証の区分](docs/evaluation/operations-final/README.md) · [起動と操作](docs/llmops.md)
+
 ## 起動方法
 
 **Docker Engine 28以降とDocker Compose 2.24.4以降**を用意します。リポジトリのルートでDB用の秘密ファイルを作り、基本構成を起動してください。デモにAPIキーは不要です。 [Bash／PowerShellの初回起動コマンド](docs/docker-compose.md#初回の準備と起動)
@@ -99,4 +107,4 @@ docker compose exec api python /app/docker/run.py python -m backend.app.staff_ad
 
 ## 今後の開発
 
-実施設での案内、騒音下のマイク、保存・削除の運用は導入先で評価する段階です。今後はLLMOpsによる品質・費用の観測、同じ声でのリアルタイム音声対話、AWS配備を検討しています。 [ロードマップ](docs/roadmap.md)
+実施設での案内、騒音下のマイク、保存・削除の運用は導入先で評価する段階です。今後は同じ声でのリアルタイム音声対話とAWS配備を検討しています。 [ロードマップ](docs/roadmap.md)
