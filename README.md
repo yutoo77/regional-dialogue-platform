@@ -76,7 +76,9 @@ React／TypeScriptとFastAPIを使用し、ComposeではCaddyが同一オリジ�
 
 「運用状況」から期限切れの資料や滞留した意見整理を開けます。「処理履歴」は失敗・保留の理由と同じ会話の後続処理を、「利用状況」は期間内の応答時間、工程別・モデル別の遅さ、使用量、費用を調べる入口です。個別の工程は開始位置と長さで表示し、検索と応答生成がいつ起きたかを追えます。
 
-![架空施設の利用状況。工程ごとの中央値と95パーセンタイル](docs/screenshots/llmops-final/usage-pc.png)
+![運用状況から期限切れの案内資料を確認する。架空施設のデモ](docs/screenshots/ops-ui-polish/01-overview-desktop.png)
+
+架空の2会話で、通常対話、出典付きの施設案内、Agentic RAGの再検索と資料不足時の保留、独立Workerによる抽出・関連付け・要約を実行しました。施設全体のモデル利用14件は利用台帳と一致しました。愛称で尋ねた利用時間の1件は、資料に記載があっても回答を保留しました。 [実API統合試験](docs/evaluation/operations-final/real-api.md) · [PC・390pxの最新画面](docs/screenshots/ops-ui-polish/README.md)
 
 一覧を開くだけでも全工程をアプリへ転送していたことが、読み出し時間の比較から分かりました。架空の1施設・7日分の29,400工程で、一覧の集計は中央値410 msから38 msに短縮しました。利用状況では範囲内の全記録を分析対象にしています。 [実画面・測定条件・検証の区分](docs/evaluation/operations-final/README.md) · [起動と操作](docs/llmops.md)
 

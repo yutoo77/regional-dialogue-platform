@@ -11,6 +11,10 @@
 
 架空の科学館で、APIキーを使わず、ブラウザからPostgreSQLに記録された処理を表示した。来訪者発言は5件。抽出と要約は別プロセスのWorkerが担当した。画面の時間はこの実行のサーバー計測値で、回答文は模擬生成である。 [PC概要](../../screenshots/llmops-final/overview-pc.png) · [利用分析](../../screenshots/llmops-final/usage-pc.png) · [個別トレース](../../screenshots/llmops-final/trace-pc.png) · [390pxの概要](../../screenshots/llmops-final/overview-mobile.png) · [390pxの分析](../../screenshots/llmops-final/usage-mobile.png) · [390pxのトレース](../../screenshots/llmops-final/trace-mobile.png)
 
+## 実APIによる統合試験
+
+架空の2会話で5発言を処理し、施設全体のモデル利用14回を利用台帳と照合した。通常対話、出典付き案内、再検索後の保留、Workerによる抽出・関連付け・要約を確認した。愛称の質問は資料に答えがある状態で保留された。調査別の集計で欠けた2回と、EmbeddingGemmaの追試も記録した。 [実APIの会話・処理・利用記録](real-api.md) · [EmbeddingGemmaの追試](embedding-reliability.md) · [PC・390pxの最新画面](../../screenshots/ops-ui-polish/README.md)
+
 ## 観測から見直した処理
 
 - 運用状況の最初の一覧と利用分析で、同じ重い集計を実行していた。一覧では現在の対応事項と記録範囲に絞り、履歴は絞り込み・ページ分割後の対象を読み出す。利用分析は保持された全対象工程から分位点を計算する。同じ架空データの7日間で、一覧は中央値409.8 → 38.4 ms、分析は437.1 → 326.2 ms。SQLで集計を行う分、DB内の計算時間は増えた。 [測定方法・結果・トレードオフ](read-performance.md)
