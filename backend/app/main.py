@@ -348,7 +348,8 @@ def create_app(db_path=None, ai_mode=None, provider=None, generation_enabled=Non
             raise ServiceError(403, "文章整理の有料生成は未承認のため停止しています。既存の件数・原文は利用できます。")
         from .telemetry import span
         actor = getattr(request.state, "staff", None)
-        with span("summary.queue", sink=selected.ops, facility=actor.facility_id if actor else None):
+        with span("summary.queue", sink=selected.ops, facility=actor.facility_id if actor else None,
+                  survey=data.survey_id):
             job = InsightService(selected.store, selected_provider).enqueue(**data.model_dump())
         if worker := getattr(app.state, "job_worker", None):
             worker.wake.set()

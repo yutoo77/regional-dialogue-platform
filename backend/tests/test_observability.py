@@ -441,6 +441,17 @@ def test_operator_scope_and_actions_are_read_only_and_facility_bound(postgres_ds
         assert after["current"]["state"] == "clear" and after["current"]["jobs"]["total"] == 0
         assert after["history"]["incidents"][0]["code"] == "model_timeout"
 
+        summary_request = {"survey_id": active["id"]}
+        assert other.post("/api/results/generate", json=summary_request).status_code == 404
+        assert admin.post("/api/results/generate", json=summary_request).status_code == 202
+        (summary_queue,) = (row for row in ops.rows("east", survey=active["id"]) if row["name"] == "summary.queue")
+        assert summary_queue["subject"] is None
+        summary_path = f"/api/ops/traces/{summary_queue['trace_id']}"
+        assert admin.get(summary_path, params=summary_request).is_success
+        assert admin.get(summary_path, params={"survey_id": secondary["id"]}).status_code == 404
+        assert admin.get(summary_path, params={"subject": subject_id(started["id"])}).status_code == 404
+        assert other.get(summary_path).status_code == 404
+
         member = admin.post("/api/staff/accounts", json={"username": "east-reader", "password": PASSWORD,
             "display_name": "架空閲覧担当", "role": "viewer"})
         assert member.is_success

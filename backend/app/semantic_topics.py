@@ -218,7 +218,7 @@ class SemanticTopics:
             for row in saved:
                 from .telemetry import span
                 with span("semantic.judge", sink=self.ops, facility=row.get("facility_id"),
-                          subject=row.get("ops_conversation")):
+                          subject=row.get("ops_conversation"), survey=row["survey_id"]):
                     self._judge_link(row, identity, vector_format)
         return len(saved)
 
