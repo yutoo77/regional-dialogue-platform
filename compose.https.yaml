@@ -1,0 +1,35 @@
+# Optional. Apply only with an approved bind address and operator-managed TLS files.
+services:
+  api:
+    environment:
+      RDP_PUBLIC_ORIGIN: https://${RDP_HTTPS_HOST:?施設用HTTPSホスト名を指定してください}:${RDP_COMPOSE_PORT:-8066}
+    ports: !override
+      - "${RDP_HTTPS_BIND:-127.0.0.1}:${RDP_COMPOSE_PORT:-8066}:8080"
+  web:
+    environment:
+      RDP_HTTPS_HOST: ${RDP_HTTPS_HOST:?施設用HTTPSホスト名を指定してください}
+      RDP_HTTPS_AUTHORITY: ${RDP_HTTPS_HOST:?施設用HTTPSホスト名を指定してください}:${RDP_COMPOSE_PORT:-8066}
+    configs: !override
+      - source: caddy_https
+        target: /etc/caddy/Caddyfile
+      - source: tls_certificate
+        target: /etc/rdp/tls.crt
+    secrets:
+      - tls_private_key
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          curl --fail --silent --show-error --max-time 5 --noproxy '*' --insecure
+          --connect-to "$$RDP_HTTPS_AUTHORITY:127.0.0.1:8080" --output /dev/null
+          "https://$$RDP_HTTPS_AUTHORITY/api/health"
+
+configs:
+  caddy_https:
+    file: ./docker/Caddyfile.https
+  tls_certificate:
+    file: ${RDP_HTTPS_CERT:?既存の証明書のPEMファイルを指定してください}
+
+secrets:
+  tls_private_key:
+    file: ${RDP_HTTPS_KEY:?既存の秘密鍵のPEMファイルを指定してください}

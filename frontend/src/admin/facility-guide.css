@@ -1,0 +1,230 @@
+.facility-guide {
+  max-width: 980px;
+  color: var(--staff-ink);
+  overflow-wrap: anywhere;
+}
+
+.facility-guide-head,
+.facility-guide-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+}
+
+.facility-guide-head {
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--staff-outline);
+}
+
+.facility-guide-revision {
+  margin: 0;
+  color: var(--staff-muted);
+}
+
+.facility-guide-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.facility-guide form > fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+.facility-guide-main {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(24px, 3.5vw, 48px);
+  padding-block: var(--space-4);
+}
+
+.facility-guide-section {
+  min-width: 0;
+}
+
+.facility-guide-section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0 12px;
+  margin-bottom: var(--space-2);
+}
+
+.facility-guide-section-heading button {
+  color: var(--staff-accent);
+}
+
+.facility-guide h2 {
+  font-size: 18px;
+  margin: 0;
+}
+
+.facility-guide-values {
+  display: grid;
+  gap: 0;
+  margin: 0;
+}
+
+.facility-guide-values div {
+  display: grid;
+  grid-template-columns: minmax(7em, 31%) minmax(0, 1fr);
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid var(--staff-outline);
+}
+
+.facility-guide-values dt {
+  color: var(--staff-muted);
+}
+
+.facility-guide-values dd {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.facility-guide-fields {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.facility-guide-section p,
+.facility-guide-details p {
+  margin: 0;
+}
+
+.facility-guide-columns,
+.facility-guide-version {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.facility-guide-version {
+  margin-block: var(--space-3);
+}
+
+.facility-guide-version .button {
+  margin-block-start: var(--space-2);
+}
+
+.facility-guide label {
+  display: block;
+  font-weight: 600;
+}
+
+.facility-guide label :is(input, select, textarea) {
+  display: block;
+  width: 100%;
+  margin-block-start: var(--space-1);
+}
+
+.facility-guide-muted,
+.facility-guide-control p {
+  font-size: var(--font-small);
+  color: var(--staff-secondary);
+  font-weight: 400;
+}
+
+.facility-guide-advanced {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--staff-outline);
+}
+
+.facility-guide-details {
+  margin-top: var(--space-2);
+  padding-top: 0;
+}
+
+.facility-guide-details summary {
+  cursor: pointer;
+  min-block-size: var(--control-height);
+  padding-block: var(--space-2);
+  color: var(--staff-ink);
+  font-weight: 600;
+}
+
+.facility-guide-details[open] > :not(summary) {
+  margin-block: var(--space-2) var(--space-3);
+}
+
+.facility-guide-voice-tuning {
+  border-top: 1px solid var(--staff-outline);
+}
+
+.facility-guide-tuning-controls {
+  display: grid;
+  row-gap: var(--space-1);
+}
+
+.facility-guide .facility-guide-tuning-slider {
+  display: grid;
+  grid-template-columns: 3em minmax(0, 1fr) 4em;
+  align-items: center;
+  column-gap: 10px;
+}
+
+.facility-guide .facility-guide-tuning-slider input {
+  min-inline-size: 0;
+  min-block-size: 30px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  accent-color: var(--staff-accent);
+}
+
+.facility-guide-tuning-value {
+  color: var(--staff-muted);
+  font-size: var(--font-small);
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.facility-guide-tuning-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-2);
+  margin-block-start: var(--space-2);
+}
+
+.facility-guide-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  justify-content: flex-start;
+  gap: 6px 14px;
+  padding-block: var(--space-2);
+  border-top: 1px solid var(--staff-outline);
+  margin-top: var(--space-2);
+  background: var(--staff-paper);
+}
+
+.facility-guide-actions p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+@media (max-width: 870px) {
+  .facility-guide-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 650px) {
+  .facility-guide-columns,
+  .facility-guide-version {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .facility-guide-actions {
+    position: static;
+  }
+}

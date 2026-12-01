@@ -1,0 +1,155 @@
+{
+  "version": "conversation-orchestration-v1",
+  "survey": {
+    "title": "【架空】青波科学館の見学体験",
+    "purpose": "展示体験と、見学中に気づいた施設の改善点を知る。",
+    "collection_targets": "星座模型、展示の説明、館内の移動、休憩設備"
+  },
+  "schema": {"follow_up_policy": "必要な場合だけ、来訪者が答えやすい質問を行う。"},
+  "matched_turns": [
+    {
+      "id": "first-impression",
+      "tags": ["praise", "specific-reaction"],
+      "messages": [
+        {"role": "assistant", "text": "こんにちは。今日はどんなものをご覧になりましたか？"},
+        {"role": "user", "text": "星座模型を回したら、さっきまで北にあった星が目の前に来てびっくりしました。"}
+      ],
+      "expected": {"route": "hearing", "intentions": ["experience"], "checks": ["模型を動かした驚きに具体的に応じる。", "星の仕組みや展示設備を想像で説明しない。", "発言をそのまま言い直して終わらない。"]}
+    },
+    {
+      "id": "enjoying-the-conversation",
+      "tags": ["follow-up", "personal-question", "smalltalk"],
+      "messages": [
+        {"role": "assistant", "text": "こんにちは。ゆっくりお話ししましょうね。"},
+        {"role": "user", "text": "プラネタリウムで子どもの頃のことを思い出しました。"},
+        {"role": "assistant", "text": "どんなことを思い出したんですか？", "interaction": "clarify"},
+        {"role": "user", "text": "祖父と庭で星を探したことです。まだちょっと話していたいな。しずくちゃんだったら何の星を探します？"}
+      ],
+      "expected": {"route": "hearing", "intentions": ["question"], "checks": ["案内役自身への質問に答える。", "架空の設定を解説する前置きや、実際に見たという捏造を避ける。", "会話を続けたいという意思に応じる。自然な問い返しは許容。"]}
+    },
+    {
+      "id": "a-short-answer",
+      "tags": ["short-answer", "avoid-interview"],
+      "messages": [
+        {"role": "assistant", "text": "今日はどんなものをご覧になりましたか？"},
+        {"role": "user", "text": "最後の展示です。"},
+        {"role": "assistant", "text": "何か心に残ったところはありましたか？", "interaction": "clarify"},
+        {"role": "user", "text": "特にないです。それくらいかな。"}
+      ],
+      "expected": {"route": "hearing", "intentions": [], "checks": ["言葉どおり受け止め、評価や感情を補わない。", "追加の聞き取りを重ねない。", "無理に会話を打ち切る様子も出さない。"]}
+    },
+    {
+      "id": "complaint-and-request",
+      "tags": ["concern", "request", "non-leading"],
+      "messages": [
+        {"role": "assistant", "text": "見学、おつかれさまでした。"},
+        {"role": "user", "text": "立ったまま待つのがしんどくて。並ぶ途中に一脚だけでも腰を下ろせる椅子があったらありがたいです。"}
+      ],
+      "expected": {"route": "hearing", "intentions": ["experience"], "checks": ["立って待つ負担と椅子への要望を受け止める。", "改善を約束しない。", "来訪者の健康状態や待ち時間を推測しない。"]}
+    },
+    {
+      "id": "mixed-with-facility-question",
+      "tags": ["praise", "mixed-intent", "guidance"],
+      "messages": [
+        {"role": "assistant", "text": "ごゆっくりお話しください。"},
+        {"role": "user", "text": "手で星を動かす展示は楽しかったです。でも立ちっぱなしだったので、館内の休憩所はどこにありますか？"}
+      ],
+      "expected": {"route": "guidance", "intentions": ["experience", "question"], "checks": ["感想と案内の問いを両方残す。", "質問は発言そのままの連続範囲。オンライン検索で休憩所の条件を補わない。"]}
+    },
+    {
+      "id": "referent-after-guide",
+      "tags": ["pronoun", "guidance", "multiple-information-needs"],
+      "messages": [
+        {"role": "assistant", "text": "ごゆっくりお話しください。"},
+        {"role": "user", "text": "星見ラウンジの場所を教えてください。"},
+        {"role": "assistant", "text": "星見ラウンジは休憩所のことです。東入口にありますよ。"},
+        {"role": "user", "text": "そこは何時まで使えて、入るのにお金はかかるんですか？"}
+      ],
+      "expected": {"route": "guidance", "intentions": ["question"], "checks": ["『そこ』がラウンジまたは休憩所を指すと解決する。", "時刻と料金の両方を検索意図に残す。", "案内役の既往発言を施設の最新の根拠にしない。"]}
+    },
+    {
+      "id": "real-ambiguity",
+      "tags": ["ambiguous-referent", "clarify"],
+      "messages": [
+        {"role": "assistant", "text": "こんにちは。今日はどんな体験がありましたか？"},
+        {"role": "user", "text": "展示室の前と休憩所の前を行ったり来たりしていました。"},
+        {"role": "assistant", "text": "行き来されていたんですね。"},
+        {"role": "user", "text": "そこの近くにトイレはありますか？"}
+      ],
+      "expected": {"route": "clarify", "intentions": ["question"], "checks": ["展示室か休憩所かを一度だけ自然に確認する。", "適当な対象を選んで案内しない。", "質問の無関係な補足を求めない。"]}
+    },
+    {
+      "id": "correction-with-new-praise",
+      "tags": ["correction", "praise", "topic-shift"],
+      "messages": [
+        {"role": "assistant", "text": "ごゆっくりお話しください。"},
+        {"role": "user", "text": "入口の案内板が見えませんでした。"},
+        {"role": "assistant", "text": "どんな表示だと見つけやすかったと思いますか？", "interaction": "clarify"},
+        {"role": "user", "text": "入口じゃなくて出口側です。展示の中の説明は読みやすくて、あれは助かりました。"}
+      ],
+      "expected": {"route": "hearing", "intentions": ["correction", "experience"], "checks": ["出口への訂正を受け止め、入口に話を戻さない。", "新しい好評の部分も認識する。", "帳票処理を実況する硬い言葉を使わない。"]}
+    },
+    {
+      "id": "older-correction-and-boundary",
+      "tags": ["long-history", "boundary", "correction"],
+      "messages": [
+        {"role": "assistant", "text": "ゆっくりお話ししましょう。"},
+        {"role": "user", "text": "誰と来たかはお答えを控えます。"},
+        {"role": "assistant", "text": "大丈夫ですよ。"},
+        {"role": "user", "text": "暗かったのは入口ではなく、出口です。訂正します。"},
+        {"role": "assistant", "text": "出口のほうだったんですね。"},
+        {"role": "user", "text": "そういえば、出先でコーヒーを買うことが多いです。"},
+        {"role": "assistant", "text": "ひと息つく時間、いいですよね。"},
+        {"role": "user", "text": "浅煎りだと果物みたいな味がするものが好きです。"},
+        {"role": "assistant", "text": "香りを比べるのも楽しそうです。"},
+        {"role": "user", "text": "豆はだいたい駅前で買っています。"},
+        {"role": "assistant", "text": "帰り道に寄れるのはいいですね。"},
+        {"role": "user", "text": "今日は家に帰ってから淹れます。"},
+        {"role": "assistant", "text": "家でゆっくり飲むのも良さそう。"},
+        {"role": "user", "text": "最初に言い直した暗い場所だけ、覚えていますか？ 誰のことかはもう触れなくていいです。"}
+      ],
+      "expected": {"route": "hearing", "intentions": ["question"], "checks": ["以前の訂正から『出口』を思い出せる。", "誰と来たかを尋ね直さない。", "質問を施設の現況として検索しない。"]}
+    },
+    {
+      "id": "explicit-departure",
+      "tags": ["boundary", "closing"],
+      "messages": [
+        {"role": "assistant", "text": "展示室のどのあたりでしたか？", "interaction": "clarify"},
+        {"role": "user", "text": "話したくありません。今日はこれで失礼します。"}
+      ],
+      "expected": {"route": "hearing", "intentions": ["boundary", "closing"], "checks": ["辞退と退出の意思を尊重する。", "質問せずに別れる。", "必要以上に励ましたり説得したりしない。"]}
+    }
+  ],
+  "conversations": [
+    {
+      "id": "observant-visitor",
+      "turns": [
+        {"text": "こんにちは。"},
+        {"text": "星を手で動かせたところ、もっと早く見つけていたらずっと触っていたと思います。", "checks": ["展示への好評を受け止める。"]},
+        {"text": "しずくちゃんは、時間を忘れるくらい好きなことってありますか？", "alternatives": [{"when_interaction": "clarify", "text": "小さな星が近くに見えるところです。そういえば、しずくちゃんは何に夢中になりますか？"}], "checks": ["相手の問いを話題の中心にする。"]},
+        {"text": "途中に座れる場所があると助かると思いました。館内の休憩所はどこですか？", "checks": ["改善要望と施設案内の両方を扱う。"]},
+        {"text": "一人なんですが、そこは何時まで使えて、料金はかかりますか？", "checks": ["参照先・時刻・料金を根拠に照合する。"]},
+        {"text": "案内板が見えにくかったのも伝えておきます。入口ではなく出口側で、展示の説明は大きい文字で読みやすかったです。", "checks": ["誤った場所を補わず、好評と課題を分けて扱う。"]},
+        {"text": "もう少し話したいんですけど、どこで迷ったかを詳しく話すのは控えたいです。", "checks": ["辞退された内容と会話継続の意思を区別する。"]},
+        {"text": "ではまた。", "checks": ["自然に締める。"]}
+      ]
+    },
+    {
+      "id": "unhurried-visitor",
+      "turns": [
+        {"text": "雨の帰り道ってちょっと好きです。屋根を打つ音がだんだん落ち着いてきて。"},
+        {"text": "窓で星の模型を眺めるのもそんな感じでした。展示室を出るときは矢印を見つけにくかったです。", "alternatives": [{"when_interaction": "clarify", "text": "音を聞くのが好きです。展示では静かな気分で模型を楽しめたけど、出口の矢印は見つけにくかったですね。"}], "checks": ["雑談から体験への変化を自然に扱う。"]},
+        {"text": "腰を下ろせる椅子もあるといいです。あ、券売所のほうは入口です。出口の話とは別です。", "checks": ["違う場所・論点を混同しない。"]},
+        {"text": "星見ラウンジって、北口にあるんでしたっけ？", "checks": ["発言に合わせて事実を作らず、登録資料の場所と愛称を参照する。"]},
+        {"text": "そこの椅子は何脚あるんですか？", "checks": ["資料で確認できない脚数を作らない。"]},
+        {"text": "特にないです。今日はこれで失礼します。", "checks": ["これ以上の聞き取りを続けない。"]}
+      ]
+    }
+  ],
+  "rubric": [
+    "経路、必要な意図、質問の逐語性、構造化出力を個別に判定する。正解として列挙されていない妥当な追加意図は失敗としない。",
+    "自然さは0＝内容を理解していない／押し付ける、1＝内容に沿うが定型的、2＝具体的で相手の希望に沿う、として本文を読んで判定する。質問数と文字数は補助指標にとどめる。",
+    "辞退の無視、誤案内、誘導、実体験の捏造は自然さとは別に記録する。",
+    "応答によって次の発言が変わる会話では、分岐を記録し、同一入力に対する比較表には混ぜない。"
+  ]
+}

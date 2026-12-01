@@ -1,0 +1,9 @@
+{
+  "name": "rdp-staff",
+  "main": "index.mjs",
+  "compatibility_date": "2026-11-20",
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": { "STAFF_HOST": "rdp-staff.REPLACE-WITH-ACCOUNT-SUBDOMAIN.workers.dev" },
+  "vpc_services": [{ "binding": "RDP", "service_id": "REPLACE-WITH-VPC-SERVICE-ID" }]
+}

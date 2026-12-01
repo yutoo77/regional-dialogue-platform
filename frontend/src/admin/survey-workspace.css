@@ -1,0 +1,171 @@
+.staff-survey-workspace {
+  display: grid;
+  grid-template-columns: minmax(210px, 260px) minmax(0, 1fr);
+  gap: clamp(24px, 4vw, 48px);
+  max-width: 1120px;
+  align-items: start;
+  color: var(--staff-ink);
+}
+.staff-survey-workspace h2 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.survey-workspace-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.survey-workspace-list {
+  padding: 0;
+  margin: 4px 0 0;
+  list-style: none;
+  border-top: 1px solid var(--staff-line);
+}
+.survey-workspace-list li {
+  border-bottom: 1px solid var(--staff-line);
+}
+.staff-survey-workspace .survey-card {
+  display: grid;
+  gap: 4px 12px;
+  padding: 12px;
+  min-width: 0;
+  max-width: none;
+  border: 0;
+  border-radius: 0;
+  background: var(--staff-paper);
+  color: var(--staff-ink);
+}
+.app-shell .staff-survey-workspace .survey-card > strong {
+  font-size: var(--font-body);
+  color: inherit;
+  line-height: 1.5;
+}
+.staff-survey-workspace .survey-card > span {
+  color: var(--staff-muted);
+}
+.staff-survey-workspace .survey-card:hover {
+  background: var(--staff-hover);
+}
+.staff-survey-workspace .survey-card[aria-current] {
+  background: var(--staff-selected);
+  box-shadow: inset 2px 0 var(--staff-accent);
+}
+.survey-workspace-detail > p,
+.survey-workspace-note,
+.survey-workspace-version {
+  color: var(--staff-muted);
+  font-weight: 400;
+  font-size: var(--font-body);
+}
+.survey-workspace-detail > p {
+  margin: 8px 0 12px;
+  overflow-wrap: anywhere;
+}
+.survey-workspace-version {
+  margin-inline-start: 5px;
+}
+.survey-workspace-schema {
+  border-top: 1px solid var(--staff-line);
+  margin-top: 24px;
+  padding-top: 20px;
+}
+.survey-workspace-note {
+  margin-block: 10px;
+}
+.survey-workspace-heading > .survey-workspace-note {
+  margin: 0;
+}
+.staff-survey-workspace .survey-visitor-invitation {
+  margin: 10px 0 0;
+}
+.survey-workspace-disclosure,
+.survey-workspace-detail .survey-publication,
+.survey-workspace-facts details {
+  margin-top: 12px;
+}
+.survey-workspace-disclosure > summary {
+  width: fit-content;
+  font-size: var(--font-small);
+}
+.survey-workspace-create .survey-workspace-disclosure > label,
+.survey-workspace-create .survey-workspace-disclosure > .text-button {
+  margin-top: 12px;
+}
+.survey-workspace-empty {
+  margin-top: 12px;
+  color: var(--staff-muted);
+}
+.survey-workspace-empty p {
+  margin-block: 0 12px;
+}
+.survey-workspace-facts {
+  margin-block: 12px 0;
+  border-top: 1px solid var(--staff-line);
+}
+.survey-workspace-facts > div {
+  display: grid;
+  grid-template-columns: minmax(125px, 1fr) minmax(0, 3fr);
+  gap: 8px 16px;
+  padding-block: 12px;
+  border-bottom: 1px solid var(--staff-line);
+  overflow-wrap: anywhere;
+}
+.survey-workspace-facts dt {
+  font-weight: 600;
+}
+.survey-workspace-facts dd,
+.survey-workspace-facts dd > p {
+  margin: 0;
+}
+.survey-workspace-facts dd > p + p {
+  margin-top: 4px;
+}
+.survey-workspace-facts summary {
+  color: var(--staff-muted);
+}
+.survey-workspace-create form {
+  margin-top: 18px;
+}
+.survey-workspace-create label + label {
+  margin-top: 14px;
+}
+.survey-workspace-schema fieldset {
+  min-width: 0;
+}
+.survey-workspace-schema .field-editor {
+  padding-inline: 0;
+  border: 0;
+  border-top: 1px solid var(--staff-line);
+  border-radius: 0;
+  background: var(--staff-paper);
+}
+.survey-workspace-schema .field-editor-heading,
+.survey-workspace-schema :is(.checkbox-label, .optional) {
+  color: var(--staff-muted);
+}
+.survey-workspace-schema .field-editor .two-columns {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.survey-workspace-schema .checkbox-label input {
+  accent-color: var(--staff-accent);
+}
+@media (max-width: 820px) {
+  .staff-survey-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .staff-survey-workspace .survey-card {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+@media (max-width: 520px) {
+  .survey-workspace-facts > div,
+  .survey-workspace-schema .field-editor .two-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

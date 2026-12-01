@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "kind": "synthetic Japanese and English; no physical microphone",
+  "cases": [
+    {"id": "ja_short", "language": "ja", "speaker_id": 2, "text": "はい。", "required": ["^はい$"], "forbidden": []},
+    {"id": "ja_short_ack", "language": "ja", "speaker_id": 3, "text": "ええ。", "required": ["^ええ$"], "forbidden": []},
+    {"id": "ja_feeling", "language": "ja", "speaker_id": 3, "text": "展示がとても良かったです。案内も分かりやすかったです。", "required": ["(?:良|よ)かった", "分かりやす|わかりやす"], "forbidden": ["悪かった|分かりにく|わかりにく"]},
+    {"id": "ja_sign", "language": "ja", "speaker_id": 2, "text": "青波科学館の出口で、案内板が見づらかったです。", "required": ["青波科学館", "出口", "案内板", "見づら|見ずら|見にく"], "forbidden": ["入口|案内番"]},
+    {"id": "ja_exhibit", "language": "ja", "speaker_id": 3, "text": "星座模型は面白かったです。触れる台をもう一台置いてほしいです。", "required": ["星座模型", "面白|おもしろ", "もう[一1]台"], "forbidden": ["星座模形|面白くなかった"]},
+    {"id": "ja_price_time", "language": "ja", "speaker_id": 2, "text": "開館は午後二時十五分です。大人の料金は千二百円でした。", "required": ["午後[二2]時(?:十五|15)分|14時(?:十五|15)分|14:15", "(?:千二百|1200|1,200)円"], "forbidden": ["午前|無料"]},
+    {"id": "ja_correction", "language": "ja", "speaker_id": 3, "text": "東入口じゃなくて、西出口です。休憩所は混んでいませんでした。", "required": ["東入口(?:じゃなくて|ではなく)", "西出口", "混んでいません|混んでなかった"], "forbidden": ["東入口です|休憩所は混んでいました"]},
+    {"id": "ja_noise", "language": "ja", "speaker_id": 2, "noise_snr_db": 12, "text": "出口じゃなくて入口の案内板です。方向が分かりませんでした。", "required": ["出口(?:じゃなくて|ではなく)", "入口の案内板", "分かりません|わかりません"], "forbidden": ["出口の案内板|分かりました|わかりました"]},
+    {"id": "en_short", "language": "en", "voice": "Microsoft Zira Desktop", "text": "Yes.", "required": ["^yes$"], "forbidden": []},
+    {"id": "en_visit", "language": "en", "voice": "Microsoft Zira Desktop", "text": "The star exhibit was excellent, but the exit sign was hard to read.", "required": ["starexhibit", "excellent", "exitsign", "hardtoread"], "forbidden": ["entrancesign|wasnotexcellent"]},
+    {"id": "noise_only", "language": null, "noise_only": true, "text": "", "required": ["^$"], "forbidden": []}
+  ]
+}

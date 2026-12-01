@@ -1,0 +1,86 @@
+# Each proxy listens only inside its app namespace. No model service port is published.
+x-local-proxy: &local-proxy
+  image: caddy:2-alpine
+  entrypoint: ["/bin/sh", "/etc/rdp/local-engine-entry.sh"]
+  command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
+  network_mode: service:api
+  restart: unless-stopped
+  user: "10001:10001"
+  environment: &caddy-environment
+    XDG_DATA_HOME: /tmp
+    XDG_CONFIG_HOME: /tmp
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  read_only: true
+  tmpfs:
+    - /tmp
+  depends_on:
+    api:
+      condition: service_started
+      restart: true
+
+x-embedding-environment: &embedding-environment
+  RDP_EMBEDDING_MODEL: ${RDP_COMPOSE_EMBEDDING_MODEL:-embeddinggemma:latest}
+
+services:
+  api:
+    environment: *embedding-environment
+  worker:
+    environment: *embedding-environment
+  voicevox-proxy:
+    <<: *local-proxy
+    profiles: [voicevox]
+    environment:
+      <<: *caddy-environment
+      RDP_ENGINE_NAME: voicevox
+      RDP_ENGINE_UPSTREAM: ${RDP_COMPOSE_VOICEVOX_UPSTREAM:-http://host.docker.internal:50021}
+    configs:
+      - source: local_engine_entry
+        target: /etc/rdp/local-engine-entry.sh
+      - source: voicevox_proxy
+        target: /etc/caddy/Caddyfile
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-T", "5", "-O", "/dev/null", "http://127.0.0.1:50021/version"]
+      interval: 10s
+      timeout: 7s
+      retries: 6
+
+  embeddings-proxy: &embeddings-proxy
+    <<: *local-proxy
+    profiles: [embeddings]
+    environment:
+      <<: *caddy-environment
+      RDP_ENGINE_NAME: ollama
+      RDP_ENGINE_UPSTREAM: ${RDP_COMPOSE_OLLAMA_UPSTREAM:-http://host.docker.internal:11434}
+      RDP_EMBEDDING_MODEL: ${RDP_COMPOSE_EMBEDDING_MODEL:-embeddinggemma:latest}
+    configs:
+      - source: local_engine_entry
+        target: /etc/rdp/local-engine-entry.sh
+      - source: embeddings_proxy
+        target: /etc/caddy/Caddyfile
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          wget -q -T 5 -O - http://127.0.0.1:11434/api/tags | grep -Fq "\"$$RDP_EMBEDDING_MODEL\""
+      interval: 10s
+      timeout: 7s
+      retries: 6
+  worker-embeddings-proxy:
+    <<: *embeddings-proxy
+    profiles: [semantic-topics]
+    network_mode: service:worker
+    depends_on:
+      worker:
+        condition: service_started
+        restart: true
+
+configs:
+  local_engine_entry:
+    file: ./docker/local-engine-entry.sh
+  voicevox_proxy:
+    file: ./docker/Caddyfile.voicevox
+  embeddings_proxy:
+    file: ./docker/Caddyfile.embeddings

@@ -1,0 +1,30 @@
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+node_modules/
+dist/
+*.tsbuildinfo
+data/
+*.sqlite*
+*.db
+*.db-*
+test-results/
+playwright-report/
+*.log
+.DS_Store
+.local/
+# 評価の生応答・認証承認書・実行DBは共有用結果と分離する。
+evaluation/runs/
+*.approval.json
+# ローカルで選択するアバター、録音、合成音声は配布物に含めない。
+*.vrm
+*.wav
+*.webm
+*.ogg
+*.mp3
+*.m4a

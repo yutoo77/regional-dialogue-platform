@@ -1,0 +1,17 @@
+{
+	admin off
+	auto_https disable_redirects
+	grace_period 10s
+	servers {
+		protocols h1 h2
+	}
+}
+
+https://{$RDP_HTTPS_HOST}:8080 {
+	tls /etc/rdp/tls.crt /run/secrets/tls_private_key
+	reverse_proxy 127.0.0.1:8000 {
+		header_up -Forwarded
+		header_up X-Forwarded-For {http.request.remote.host}
+		header_up X-Forwarded-Proto https
+	}
+}

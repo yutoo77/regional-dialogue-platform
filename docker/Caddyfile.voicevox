@@ -1,0 +1,28 @@
+{
+	admin off
+}
+
+http://127.0.0.1:50021 {
+	bind 127.0.0.1
+	@read {
+		method GET
+		path /version /speakers /speaker_info
+	}
+	@write {
+		method POST
+		path /audio_query /synthesis
+	}
+	route {
+		reverse_proxy @read {$RDP_ENGINE_UPSTREAM} {
+			header_up -Authorization
+			header_up -Cookie
+			header_up -Origin
+		}
+		reverse_proxy @write {$RDP_ENGINE_UPSTREAM} {
+			header_up -Authorization
+			header_up -Cookie
+			header_up -Origin
+		}
+		respond 404
+	}
+}

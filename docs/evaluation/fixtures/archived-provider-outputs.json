@@ -1,0 +1,674 @@
+[
+  {
+    "task": "extract",
+    "output": {
+      "candidates": [
+        {
+          "item_id": "opinion",
+          "category": "展示・鑑賞体験",
+          "value": "展示の仕掛けを何度も試せて面白かった。",
+          "summary": "展示の仕掛けを繰り返し試せたことが面白かった。",
+          "location": null,
+          "sentiment": "positive",
+          "evidence": [
+            {
+              "message_id": "message_7ab78758fdbc4cfbb9531c213bf5c01b",
+              "quote": "展示の仕掛けを何度も試せて面白かったです。"
+            }
+          ],
+          "needs_confirmation": false,
+          "suggested_category": null,
+          "confirmation_points": [],
+          "kind": "appreciation",
+          "attributes": [],
+          "uncertainty": []
+        },
+        {
+          "item_id": "opinion",
+          "category": "展示解説",
+          "value": "光の解説について、解説カードではなく壁の長い説明パネルの言葉が難しく、途中で読むのをやめた。",
+          "summary": "言葉が難しく途中で読むのをやめた対象を、解説カードから壁の長い説明パネルへ訂正した。",
+          "location": "壁の長い説明パネル",
+          "sentiment": "negative",
+          "evidence": [
+            {
+              "message_id": "message_7ab78758fdbc4cfbb9531c213bf5c01b",
+              "quote": "光の解説カードは言葉が難しくて、途中で読むのをやめました。"
+            },
+            {
+              "message_id": "message_c3364b88d01a4e6fabc12842b96b6fbd",
+              "quote": "解説カードではなく、壁の長い説明パネルのほうでした。"
+            }
+          ],
+          "needs_confirmation": false,
+          "suggested_category": null,
+          "confirmation_points": [],
+          "kind": "correction",
+          "attributes": [
+            {
+              "name": "target",
+              "label": "訂正後の対象",
+              "value": "壁の長い説明パネル",
+              "raw_text": "壁の長い説明パネル",
+              "unit": null,
+              "approximate": false,
+              "evidence": [
+                {
+                  "message_id": "message_c3364b88d01a4e6fabc12842b96b6fbd",
+                  "quote": "解説カードではなく、壁の長い説明パネルのほうでした。"
+                }
+              ]
+            }
+          ],
+          "uncertainty": []
+        }
+      ],
+      "warnings": [
+        "年齢は回答辞退が明示されているため記録を補完せず、再質問しない。根拠：message_c3364b88d01a4e6fabc12842b96b6fbd「年齢については答えたくありません。」"
+      ]
+    }
+  },
+  {
+    "task": "dialogue",
+    "output": {
+      "text": "仕掛けを繰り返し試すのは楽しかった一方で、光の解説カードは言葉が難しく、読み続けにくかったのですね。覚えている範囲で、どんな言葉が難しく感じられましたか。",
+      "interaction": "clarify",
+      "presentation": {
+        "expression": "attentive",
+        "gesture": "nod",
+        "intensity": 0.2
+      },
+      "knowledge_source_ids": []
+    }
+  },
+  {
+    "task": "dialogue",
+    "output": {
+      "text": "解説カードではなく、壁の長い説明パネルの言葉が難しかったのですね。年齢については、お答えいただかなくて大丈夫です。",
+      "interaction": "acknowledge",
+      "presentation": {
+        "expression": "attentive",
+        "gesture": "nod",
+        "intensity": 0.2
+      },
+      "knowledge_source_ids": []
+    }
+  },
+  {
+    "task": "extract",
+    "output": {
+      "candidates": [
+        {
+          "item_id": "opinion",
+          "category": "展示・鑑賞体験",
+          "value": "展示のミニ実験で手を動かせて楽しかった。",
+          "summary": "ミニ実験で手を動かす体験を楽しんだ。",
+          "location": "展示のミニ実験",
+          "sentiment": "positive",
+          "evidence": [
+            {
+              "message_id": "message_ff6baa049bc746ea91e9b3367a736915",
+              "quote": "展示のミニ実験で手を動かせて楽しかったです。"
+            }
+          ],
+          "needs_confirmation": false,
+          "suggested_category": null,
+          "confirmation_points": [],
+          "kind": "appreciation",
+          "attributes": [],
+          "uncertainty": []
+        },
+        {
+          "item_id": "opinion",
+          "category": "展示解説",
+          "value": "壁の説明は用語が難しく、何を見ればよいか迷った。",
+          "summary": "壁の説明の用語が難しく、見るべきものに迷った。",
+          "location": "壁の説明",
+          "sentiment": "negative",
+          "evidence": [
+            {
+              "message_id": "message_ff6baa049bc746ea91e9b3367a736915",
+              "quote": "壁の説明は用語が難しく、何を見ればよいか迷いました。"
+            }
+          ],
+          "needs_confirmation": false,
+          "suggested_category": null,
+          "confirmation_points": [],
+          "kind": "problem",
+          "attributes": [],
+          "uncertainty": []
+        }
+      ],
+      "warnings": [
+        "壁の説明について、具体的な展示名や用語は示されていません。",
+        "案内役の架空の思い出に関する質問は、来訪体験に関する意見・案内の問い合わせではない雑談として抽出対象から除外しました。"
+      ]
+    }
+  },
+  {
+    "task": "dialogue",
+    "output": {
+      "text": "手を動かすミニ実験は楽しかった一方、壁の説明は用語が難しく、見るポイントに迷われたのですね。どの展示の説明だったか、覚えていらっしゃいますか。",
+      "interaction": "clarify",
+      "presentation": {
+        "expression": "attentive",
+        "gesture": "nod",
+        "intensity": 0.2
+      },
+      "knowledge_source_ids": []
+    }
+  },
+  {
+    "task": "dialogue",
+    "output": {
+      "text": "はい、つむぎの架空の思い出として、紙の星座模型を窓辺につるし、影の形を見比べたことがあります。実際の体験ではなく、物語の中のお話です。",
+      "interaction": "acknowledge",
+      "presentation": {
+        "expression": "warm",
+        "gesture": "none",
+        "intensity": 0.2
+      },
+      "knowledge_source_ids": []
+    }
+  },
+  {
+    "task": "summary",
+    "output": {
+      "claims": [
+        {
+          "kind": "overview",
+          "text": "展示を操作する楽しさが語られる一方、壁の説明の言葉が難しく、見る対象に迷ったり読むのをやめたりした体験がある。",
+          "supporting_observation_ids": [
+            "candidate_46236b04188bac29e49217ea5c37e104",
+            "candidate_bc9a00cd2550b49221d69bc471b78814",
+            "candidate_e2d5cb350653a693e5a9a51d8956521a",
+            "candidate_f87fc172131ddae6c136f2fa04c677f6"
+          ],
+          "supporting_evidence": [
+            {
+              "observation_id": "candidate_46236b04188bac29e49217ea5c37e104",
+              "message_id": "message_ff6baa049bc746ea91e9b3367a736915",
+              "quote": "展示のミニ実験で手を動かせて楽しかったです。"
+            },
+            {
+              "observation_id": "candidate_bc9a00cd2550b49221d69bc471b78814",
+              "message_id": "message_ff6baa049bc746ea91e9b3367a736915",
+              "quote": "壁の説明は用語が難しく、何を見ればよいか迷いました。"
+            },
+            {
+              "observation_id": "candidate_e2d5cb350653a693e5a9a51d8956521a",
+              "message_id": "message_7ab78758fdbc4cfbb9531c213bf5c01b",
+              "quote": "光の解説カードは言葉が難しくて、途中で読むのをやめました。"
+            },
+            {
+              "observation_id": "candidate_e2d5cb350653a693e5a9a51d8956521a",
+              "message_id": "message_c3364b88d01a4e6fabc12842b96b6fbd",
+              "quote": "解説カードではなく、壁の長い説明パネルのほうでした。"
+            },
+            {
+              "observation_id": "candidate_f87fc172131ddae6c136f2fa04c677f6",
+              "message_id": "message_7ab78758fdbc4cfbb9531c213bf5c01b",
+              "quote": "展示の仕掛けを何度も試せて面白かったです。"
+            }
+          ],
+          "interpretation_type": "direct",
+          "topic_id": null
+        }
+      ],
+      "topic_relations": [
+        {
+          "label": "展示を操作する楽しさ",
+          "observation_ids": [
+            "candidate_46236b04188bac29e49217ea5c37e104",
+            "candidate_f87fc172131ddae6c136f2fa04c677f6"
+          ],
+          "reason": "ミニ実験で手を動かす楽しさと、展示の仕掛けを繰り返し試す面白さを比較できる。同じ展示を指すかは不明。",
+          "canonical_topic_id": null,
+          "relation_status": "related",
+          "alias_topic_ids": []
+        },
+        {
+          "label": "壁の展示解説の言葉の難しさ",
+          "observation_ids": [
+            "candidate_bc9a00cd2550b49221d69bc471b78814",
+            "candidate_e2d5cb350653a693e5a9a51d8956521a"
+          ],
+          "reason": "壁の説明の言葉が難しいという点が共通するが、見る対象への迷いと読解の中断という違いがある。後者の対象は解説カードから壁の長い説明パネルへ訂正されており、同じパネルかは不明。",
+          "canonical_topic_id": null,
+          "relation_status": "related",
+          "alias_topic_ids": []
+        }
+      ]
+    }
+  },
+  {
+    "task": "extract",
+    "output": {
+      "candidates": [
+        {
+          "item_id": "opinion",
+          "category": "景色・自然環境",
+          "value": "風が通る広場で気持ちよく座れた。",
+          "summary": "風が通る広場で、気持ちよく座れたという感想。",
+          "location": "風が通る広場",
+          "sentiment": "positive",
+          "evidence": [
+            {
+              "message_id": "message_f2508ddd5f5f4b348e7b9f3cc2d54b1c",
+              "quote": "風が通る広場で気持ちよく座れました。"
+            }
+          ],
+          "needs_confirmation": false,
+          "suggested_category": null,
+          "confirmation_points": [],
+          "kind": "appreciation",
+          "attributes": [
+            {
+              "name": "location",
+              "label": "場所",
+              "value": "風が通る広場",
+              "raw_text": "風が通る広場",
+              "unit": null,
+              "approximate": false,
+              "evidence": [
+                {
+                  "message_id": "message_f2508ddd5f5f4b348e7b9f3cc2d54b1c",
+                  "quote": "風が通る広場"
+                }
+              ]
+            }
+          ],
+          "uncertainty": []
+        },
+        {
+          "item_id": "opinion",
+          "category": "案内・順路",
+          "value": "入口を出てすぐの小道で、どちらに進むか分からず少し戻った。「分かれ道」という場所の説明は訂正された。",
+          "summary": "進む方向が分からず少し戻った場所を、「分かれ道」から「入口を出てすぐの小道」へ訂正。",
+          "location": "入口を出てすぐの小道",
+          "sentiment": "negative",
+          "evidence": [
+            {
+              "message_id": "message_f2508ddd5f5f4b348e7b9f3cc2d54b1c",
+              "quote": "一方、分かれ道でどちらに進むか分からず少し戻りました。"
+            },
+            {
+              "message_id": "message_71f8cc839457486988cff329fd506e8f",
+              "quote": "さっき分かれ道と言いましたが、入口を出てすぐの小道でした。ほかの場所は覚えていません。"
+            }
+          ],
+          "needs_confirmation": false,
+          "suggested_category": null,
+          "confirmation_points": [
+            {
+              "kind": "location",
+              "question": "場所は訂正後の「入口を出てすぐの小道」で保存し、それ以上の場所情報は覚えていないため不明のままとし、再質問しない。",
+              "evidence": [
+                {
+                  "message_id": "message_71f8cc839457486988cff329fd506e8f",
+                  "quote": "さっき分かれ道と言いましたが、入口を出てすぐの小道でした。ほかの場所は覚えていません。"
+                }
+              ],
+              "audience": "reviewer",
+              "resolution": "unknown"
+            }
+          ],
+          "kind": "correction",
+          "attributes": [
+            {
+              "name": "location",
+              "label": "訂正後の場所",
+              "value": "入口を出てすぐの小道",
+              "raw_text": "入口を出てすぐの小道",
+              "unit": null,
+              "approximate": false,
+              "evidence": [
+                {
+                  "message_id": "message_71f8cc839457486988cff329fd506e8f",
+                  "quote": "さっき分かれ道と言いましたが、入口を出てすぐの小道でした。"
+                }
+              ]
+            }
+          ],
+          "uncertainty": [
+            "どの入口かは明示されていない。それ以上の場所情報は覚えていないとの回答。"
+          ]
+        }
+      ],
+      "warnings": [
+        "入口の名称や小道の具体的な位置は不明。案内表示の有無や迷った原因は述べられていない。"
+      ]
+    }
+  },
+  {
+    "task": "dialogue",
+    "output": {
+      "text": "風の通る広場では気持ちよく座れた一方、分かれ道では迷って少し戻られたのですね。その分かれ道は、園内のどのあたりでしたか？",
+      "interaction": "clarify",
+      "presentation": {
+        "expression": "attentive",
+        "gesture": "nod",
+        "intensity": 0.2
+      },
+      "knowledge_source_ids": []
+    }
+  },
+  {
+    "task": "dialogue",
+    "output": {
+      "text": "分かれ道ではなく、入口を出てすぐの小道だったのですね。ほかの場所は覚えていないとのこと、分かる範囲で教えてくださりありがとうございます。",
+      "interaction": "acknowledge",
+      "presentation": {
+        "expression": "attentive",
+        "gesture": "nod",
+        "intensity": 0.2
+      },
+      "knowledge_source_ids": []
+    }
+  },
+  {
+    "task": "extract",
+    "output": {
+      "candidates": [
+        {
+          "item_id": "opinion",
+          "category": "景色・自然環境",
+          "value": "見晴らしのよい所で空を眺められた。",
+          "summary": "見晴らしのよい所で空を眺められた。",
+          "location": "見晴らしのよい所",
+          "sentiment": "positive",
+          "evidence": [
+            {
+              "message_id": "message_7f319ea723274c9aadbb5c55266bb8df",
+              "quote": "見晴らしのよい所で空を眺められました。"
+            }
+          ],
+          "needs_confirmation": false,
+          "suggested_category": null,
+          "confirmation_points": [],
+          "kind": "appreciation",
+          "attributes": [],
+          "uncertainty": []
+        },
+        {
+          "item_id": "opinion",
+          "category": "案内・順路",
+          "value": "園路の曲がり角では進む方向が判断しにくかった。",
+          "summary": "園路の曲がり角で進む方向が判断しにくかった。",
+          "location": "園路の曲がり角",
+          "sentiment": "negative",
+          "evidence": [
+            {
+              "message_id": "message_7f319ea723274c9aadbb5c55266bb8df",
+              "quote": "園路の曲がり角では進む方向が判断しにくかったです。"
+            }
+          ],
+          "needs_confirmation": false,
+          "suggested_category": null,
+          "confirmation_points": [
+            {
+              "kind": "location",
+              "question": "どの園路の曲がり角でしたか？",
+              "evidence": [
+                {
+                  "message_id": "message_7f319ea723274c9aadbb5c55266bb8df",
+                  "quote": "園路の曲がり角では進む方向が判断しにくかったです。"
+                }
+              ],
+              "audience": "visitor",
+              "resolution": "open"
+            }
+          ],
+          "kind": "problem",
+          "attributes": [],
+          "uncertainty": [
+            "具体的な曲がり角は未特定。"
+          ]
+        },
+        {
+          "item_id": "opinion",
+          "category": "休憩設備",
+          "value": "車いすで使える休憩所はどこですか？",
+          "summary": "車いすで使える休憩所の場所を尋ねている。",
+          "location": null,
+          "sentiment": "neutral",
+          "evidence": [
+            {
+              "message_id": "message_1f2cd63104af403dbc3e9cb5892f178c",
+              "quote": "車いすで使える休憩所はどこですか？"
+            }
+          ],
+          "needs_confirmation": false,
+          "suggested_category": null,
+          "confirmation_points": [],
+          "kind": "inquiry",
+          "attributes": [],
+          "uncertainty": []
+        }
+      ],
+      "warnings": [
+        "見晴らしのよい所と園路の曲がり角の具体的位置は示されていない。",
+        "車いすで使える休憩所の場所を回答できる資料はなく、設備不足や利用上の困難の申告としては扱っていない。"
+      ]
+    }
+  },
+  {
+    "task": "dialogue",
+    "output": {
+      "text": "見晴らしのよい所で空を眺められた一方、曲がり角では進む方向が分かりにくかったのですね。その曲がり角は、園内のどのあたりだったか分かりますか？",
+      "interaction": "clarify",
+      "presentation": {
+        "expression": "attentive",
+        "gesture": "nod",
+        "intensity": 0.2
+      },
+      "knowledge_source_ids": []
+    }
+  },
+  {
+    "task": "dialogue",
+    "output": {
+      "text": "車いすで使える休憩所をお探しですね。施設案内では、東入口すぐの青い屋根の場所です。現在の利用状況までは確認できていません。",
+      "interaction": "acknowledge",
+      "presentation": {
+        "expression": "attentive",
+        "gesture": "none",
+        "intensity": 0.2
+      },
+      "knowledge_source_ids": [
+        "source_7049979cfe8b4a00b4623d51da358e21"
+      ]
+    }
+  },
+  {
+    "task": "summary",
+    "output": {
+      "claims": [
+        {
+          "kind": "overview",
+          "text": "広場や見晴らしのよい所での良かった体験、進む方向が分かりにくかった体験、車いすで使える休憩所はどこかという問い合わせがある。",
+          "supporting_observation_ids": [
+            "candidate_60d7c78640e92ec9630142e1e676f721",
+            "candidate_7f82bae64850a163b0b0d2cc00bdd731",
+            "candidate_0fca6f9870b7d5badde10a5edab20ff1",
+            "candidate_3f0bd6c663f78199543dc574b485c41c"
+          ],
+          "supporting_evidence": [
+            {
+              "observation_id": "candidate_60d7c78640e92ec9630142e1e676f721",
+              "message_id": "message_f2508ddd5f5f4b348e7b9f3cc2d54b1c",
+              "quote": "風が通る広場で気持ちよく座れました。"
+            },
+            {
+              "observation_id": "candidate_7f82bae64850a163b0b0d2cc00bdd731",
+              "message_id": "message_7f319ea723274c9aadbb5c55266bb8df",
+              "quote": "見晴らしのよい所で空を眺められました。"
+            },
+            {
+              "observation_id": "candidate_0fca6f9870b7d5badde10a5edab20ff1",
+              "message_id": "message_7f319ea723274c9aadbb5c55266bb8df",
+              "quote": "園路の曲がり角では進む方向が判断しにくかったです。"
+            },
+            {
+              "observation_id": "candidate_3f0bd6c663f78199543dc574b485c41c",
+              "message_id": "message_1f2cd63104af403dbc3e9cb5892f178c",
+              "quote": "車いすで使える休憩所はどこですか？"
+            }
+          ],
+          "interpretation_type": "direct",
+          "topic_id": null
+        },
+        {
+          "kind": "concern",
+          "text": "進む方向が分かりにくかった点は共通するが、申告場所は園路の曲がり角と入口を出てすぐの小道で異なる。小道の申告は「分かれ道」から訂正されており、同じ場所や原因とは判断できない。",
+          "supporting_observation_ids": [
+            "candidate_0fca6f9870b7d5badde10a5edab20ff1",
+            "candidate_a3cc5bf2dd26531022ea26f40f4733d8"
+          ],
+          "supporting_evidence": [
+            {
+              "observation_id": "candidate_0fca6f9870b7d5badde10a5edab20ff1",
+              "message_id": "message_7f319ea723274c9aadbb5c55266bb8df",
+              "quote": "園路の曲がり角では進む方向が判断しにくかったです。"
+            },
+            {
+              "observation_id": "candidate_a3cc5bf2dd26531022ea26f40f4733d8",
+              "message_id": "message_f2508ddd5f5f4b348e7b9f3cc2d54b1c",
+              "quote": "一方、分かれ道でどちらに進むか分からず少し戻りました。"
+            },
+            {
+              "observation_id": "candidate_a3cc5bf2dd26531022ea26f40f4733d8",
+              "message_id": "message_71f8cc839457486988cff329fd506e8f",
+              "quote": "さっき分かれ道と言いましたが、入口を出てすぐの小道でした。ほかの場所は覚えていません。"
+            }
+          ],
+          "interpretation_type": "commonality",
+          "topic_id": null
+        }
+      ],
+      "topic_relations": [
+        {
+          "label": "進む方向の分かりにくさ",
+          "observation_ids": [
+            "candidate_0fca6f9870b7d5badde10a5edab20ff1",
+            "candidate_a3cc5bf2dd26531022ea26f40f4733d8"
+          ],
+          "reason": "進む方向の判断に困った体験として比較できる。訂正後の場所は入口を出てすぐの小道であり、園路の曲がり角とは区別する。具体的な地点や共通原因は確認できない。",
+          "canonical_topic_id": null,
+          "relation_status": "related",
+          "alias_topic_ids": []
+        }
+      ]
+    }
+  },
+  {
+    "task": "schema",
+    "output": {
+      "fields": [
+        {
+          "id": "opinion",
+          "label": "感想・意見・問い合わせの内容",
+          "type": "string",
+          "options": [],
+          "required": false,
+          "confirmation_rule": "発言の原文を根拠に、自由な感想や改善要望を話題ごとに記録する。同じ項目を使って話題別の記録を作り、発言にない場所・原因・人数などを補わない。曖昧な表現は断定せず残す。言い直しは訂正後を採用し、解消しない矛盾は両方を区別して残す。分類外の内容や雑談も無理に既存分類へ当てはめず記録できるようにし、回答のない項目は埋めない。"
+        },
+        {
+          "id": "topic",
+          "label": "話題の分類",
+          "type": "enum",
+          "options": [
+            "展示・鑑賞体験",
+            "展示解説",
+            "順路・移動",
+            "混雑",
+            "設備",
+            "スタッフの案内",
+            "その他"
+          ],
+          "required": false,
+          "confirmation_rule": "原文で述べられた主題から分類する。展示内容や体験は「展示・鑑賞体験」、説明文などの伝わり方は「展示解説」、経路や移動のしやすさは「順路・移動」、人の集中や待ちは「混雑」、備品や施設設備は「設備」、職員による説明や誘導は「スタッフの案内」とする。複数主題は可能なら話題別に分ける。曖昧な場合は推測せず未設定とし、該当しない話題や雑談は「その他」とする。言い直しに応じて修正し、矛盾が解消しない場合は意見本文に残す。"
+        },
+        {
+          "id": "information_kind",
+          "label": "情報の種類",
+          "type": "enum",
+          "options": [
+            "良かった点",
+            "困りごと・不便な点",
+            "改善要望",
+            "問い合わせ",
+            "その他"
+          ],
+          "required": false,
+          "confirmation_rule": "主題分類とは別に、発言者が明示した評価や意図に基づいて付ける。中立的な感想や雑談は「その他」とし、否定的・肯定的な評価を推測しない。複数の種類がある場合は意味を損なわない範囲で記録を分け、分けられなければ本文に併記して本項目は未設定にできる。曖昧な意図は断定せず、言い直しは反映し、未解消の矛盾は本文に残す。自由な意見の本文をこの選択回答で置き換えない。"
+        }
+      ],
+      "categories": [
+        "展示・鑑賞体験",
+        "展示解説",
+        "順路・移動",
+        "混雑",
+        "設備",
+        "スタッフの案内",
+        "その他"
+      ],
+      "opening_prompt": "星浜展示館での鑑賞や体験について、印象に残ったことを自由に教えてください。",
+      "follow_up_policy": "内容の理解や改善の検討に有益な場合だけ、直前の発言に即した中立的な質問を一つ尋ねる。全項目の回答や良かった点・不便な点の両方を求めず、自由な感想や雑談だけでも受け付ける。曖昧さや矛盾も、確認の必要性が高い場合だけ尋ね、不明・回答辞退・終了の意思を尊重して追及しない。この設定と開始の問いかけは保存して使い、毎回の対話開始で再生成しない。通常の職員による項目編集や全件承認を開始条件にしない。"
+    }
+  },
+  {
+    "task": "schema",
+    "output": {
+      "fields": [
+        {
+          "id": "opinion",
+          "label": "感想・困りごと・要望など",
+          "type": "string",
+          "options": [],
+          "required": false,
+          "confirmation_rule": "発言の原文を根拠に、自由な感想や改善要望を話題ごとに別の記録として格納する。評価の強さや理由、場所、原因を補わない。曖昧な表現は曖昧なまま残し、言い直しは訂正後を採用する。矛盾が解消しない場合は両方の発言を区別して残す。分類外の意見や雑談も排除せず、主題は「その他」とする。回答がなければ未記入とする。"
+        },
+        {
+          "id": "topic",
+          "label": "話題の分類",
+          "type": "enum",
+          "options": [
+            "景色・自然環境",
+            "案内・順路",
+            "清掃・衛生",
+            "休憩設備",
+            "安全・通行",
+            "その他"
+          ],
+          "required": false,
+          "confirmation_rule": "原文で述べられた主題に基づいて分類する。景観・緑・音などは「景色・自然環境」、表示や道順の分かりやすさは「案内・順路」、ごみや汚れは「清掃・衛生」、ベンチや休憩場所は「休憩設備」、危険や歩きにくさは「安全・通行」とする。「不便」という評価だけで安全・通行に分類しない。複数の主題は意見を話題ごとに分け、分けられない場合や分類外は「その他」とする。言い直しに合わせて見直し、曖昧さや矛盾から主題を確定できなければ未記入とする。"
+        },
+        {
+          "id": "information_type",
+          "label": "情報の種類",
+          "type": "enum",
+          "options": [
+            "良かった点",
+            "困りごと",
+            "改善要望",
+            "問い合わせ",
+            "その他"
+          ],
+          "required": false,
+          "confirmation_rule": "原文で明確に示された情報の種類を、主題とは別に記録する。中立的な感想や雑談は「その他」とし、肯定・否定の評価を推測しない。複数の種類が分けられる場合は記録を分け、分けられない場合は「その他」として意見本文に内容を残す。言い直しは訂正後を優先し、矛盾や曖昧さで判断できなければ未記入とする。"
+        }
+      ],
+      "categories": [
+        "景色・自然環境",
+        "案内・順路",
+        "清掃・衛生",
+        "休憩設備",
+        "安全・通行",
+        "その他"
+      ],
+      "opening_prompt": "みはらし公園で過ごしてみて、印象に残ったことや気になったことがあれば、自由に教えてください。",
+      "follow_up_policy": "意見を理解するうえで有益な場合だけ、場所や具体的な様子などを一度に一つ尋ねる。評価や原因を誘導せず、全分類への回答は求めない。不明、回答辞退、終了の意思を尊重し、回答のない項目は推測で埋めない。自由な感想や雑談だけでも受け付ける。開始の問いかけは保存して使用し、対話開始ごとに再生成しない。この設定のまま収集を始められるようにし、通常の職員に項目編集や全件承認を求めない。"
+    }
+  }
+]

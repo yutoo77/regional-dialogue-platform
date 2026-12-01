@@ -1,0 +1,213 @@
+.staff-workflow {
+  --work-line: var(--staff-line, var(--line));
+  --work-hover: var(--staff-faint, var(--canvas));
+  --work-selected: var(--staff-accent-soft, var(--primary-subtle));
+  --work-panel: var(--staff-panel, var(--surface));
+  --work-muted: var(--staff-muted, var(--color-muted));
+  --work-ink: var(--staff-ink, var(--color-text));
+  --work-detail-padding: clamp(16px, 2vw, 24px);
+  --font-small: var(--font-body);
+  color: var(--work-ink);
+}
+
+.staff-workflow :is(.staff-workflow-detail, .staff-workflow-message) {
+  min-width: 0;
+  border: 1px solid var(--work-line);
+  border-radius: var(--radius-card);
+  background: var(--work-panel);
+  box-shadow: none;
+}
+
+.staff-workflow .staff-workflow-heading,
+.staff-workflow .staff-workflow-heading-actions,
+.staff-workflow .staff-workflow-save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.staff-workflow .staff-workflow-heading {
+  justify-content: space-between;
+}
+
+.staff-workflow .staff-workflow-heading > div:first-child {
+  min-width: 0;
+}
+
+.staff-workflow .staff-workflow-heading h2 {
+  color: var(--work-ink);
+  font-size: 18px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.staff-workflow .staff-workflow-heading p {
+  color: var(--work-muted);
+  font-size: var(--font-small);
+}
+
+.staff-workflow .staff-workflow-heading :is(button, a).text-button,
+.staff-workflow .staff-workflow-save .text-button {
+  min-height: var(--control-height);
+}
+
+.staff-workflow .text-button {
+  color: var(--work-ink);
+}
+
+.staff-workflow :is(.review-detail, .insight-case-detail, .knowledge-editor) summary {
+  color: var(--work-muted);
+}
+
+.staff-workflow .staff-workflow-save {
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--work-line);
+}
+
+.staff-workflow .staff-workflow-message {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--font-small);
+  color: var(--work-muted);
+  background: var(--work-hover);
+}
+
+.staff-workflow .staff-workflow-error {
+  margin-bottom: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-inline-start: 3px solid var(--color-error);
+  color: var(--color-error);
+  background: #fff6f4;
+  overflow-wrap: anywhere;
+}
+
+.staff-workflow :is(.insight-issue-row, .knowledge-source):hover {
+  background: var(--work-hover);
+}
+
+.staff-workflow :is(.insight-issue-row, .knowledge-source).selected {
+  background: var(--work-selected);
+  box-shadow: inset 2px 0 var(--staff-accent, var(--primary));
+}
+
+.staff-workflow .knowledge-editor.staff-workflow-detail {
+  padding: var(--work-detail-padding);
+  scroll-margin-top: var(--space-4);
+}
+
+.staff-workflow .knowledge-editor .knowledge-read-content {
+  line-height: 1.85;
+}
+
+.staff-workflow .knowledge-editor dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-2);
+  margin-block: var(--space-4);
+  font-size: var(--font-small);
+}
+
+.staff-workflow .knowledge-editor dt {
+  color: var(--work-muted);
+}
+
+.staff-workflow .knowledge-editor dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.staff-workflow .knowledge-editor > details {
+  margin-top: var(--space-4);
+  border-top: 1px solid var(--work-line);
+}
+
+.case-studio.staff-workflow > .page-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.case-studio.staff-workflow .insight-case-detail.staff-workflow-detail {
+  padding: var(--work-detail-padding);
+  border: 1px solid var(--work-line);
+  background: var(--work-panel);
+}
+
+.case-studio.staff-workflow .insight-case-heading {
+  padding: 0 0 var(--space-3);
+}
+
+.case-studio.staff-workflow .insight-case-heading .text-button {
+  margin: 0;
+}
+
+.case-studio.staff-workflow .insight-case-body {
+  border: 0;
+}
+
+.case-studio.staff-workflow .insight-case-body > .case-sources {
+  border-top: 1px solid var(--work-line);
+}
+
+.case-studio.staff-workflow .insight-issues-scope label {
+  width: min(100%, 210px);
+}
+
+.staff-workflow.review-focused .review-layout.has-detail {
+  display: block;
+}
+
+.staff-workflow.review-focused .review-detail {
+  grid-column: auto;
+  border-inline-start: 1px solid var(--work-line);
+  border-radius: var(--radius-card);
+}
+
+.staff-workflow.review-focused .review-workbench:not(.is-editing) {
+  max-width: 740px;
+}
+
+.staff-workflow .review-actions .review-other-actions {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.staff-workflow .review-workbench .proposal-column fieldset {
+  gap: var(--space-3);
+}
+
+.staff-workflow .review-confirmation-points .confirmation-editor-heading {
+  justify-content: flex-end;
+}
+
+.staff-workflow .review-confirmation-points h4 {
+  margin-bottom: var(--space-2);
+  font-size: var(--font-small);
+}
+
+.staff-workflow .review-edit-state {
+  border-bottom: 0;
+}
+
+.staff-workflow .review-heading-actions .button.secondary {
+  color: var(--work-ink);
+}
+
+@media (min-width: 1050px) {
+  .staff-workflow.review-focused .review-workbench.is-editing {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    gap: var(--space-6);
+  }
+}
+
+@media (max-width: 900px) {
+  .staff-workflow .knowledge-layout.has-detail > .knowledge-sources:has(~ .knowledge-editor) {
+    display: none;
+  }
+}

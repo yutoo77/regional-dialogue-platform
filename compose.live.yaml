@@ -1,0 +1,25 @@
+# Apply explicitly with -f compose.yaml -f compose.live.yaml after review.
+x-live: &live
+  env_file:
+    - ${RDP_COMPOSE_LIVE_SETTINGS:?先に保護した実LLM設定ファイルの絶対パスを指定してください}
+  environment:
+    AI_MODE: llm
+    AI_GENERATION_ENABLED: ${RDP_COMPOSE_LIVE_GENERATION:-false}
+    AI_KNOWLEDGE_ROUTING: ${RDP_COMPOSE_KNOWLEDGE_ROUTING:-integrated}
+    RDP_DIALOGUE_STYLE: ${RDP_COMPOSE_DIALOGUE_STYLE:-character}
+    RDP_KNOWLEDGE_SEARCH: ${RDP_COMPOSE_KNOWLEDGE_SEARCH:-hybrid}
+    RDP_GUIDANCE_ANSWER: ${RDP_COMPOSE_GUIDANCE_ANSWER:-natural}
+    RDP_SEMANTIC_TOPIC_JUDGE: ${RDP_COMPOSE_SEMANTIC_TOPIC_JUDGE:-llm}
+    LLM_REQUIRE_EXISTING_LEDGER: "true"
+  volumes:
+    - type: bind
+      source: ${RDP_COMPOSE_LEDGER_DIR:?既存の利用台帳専用ディレクトリの絶対パスを指定してください}
+      target: /var/lib/rdp/usage
+      bind:
+        create_host_path: false
+
+services:
+  api:
+    <<: *live
+  worker:
+    <<: *live

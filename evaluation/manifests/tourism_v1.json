@@ -1,0 +1,214 @@
+{
+  "format_version": 1,
+  "experiment_id": "tourism_v1",
+  "hash_rule": "UTF-8 without BOM; CRLF normalized to LF; SHA-256 and Git blob of normalized bytes",
+  "prepared_from_commit": "8d290978b14e3f528b8a619cc90aa31e49530599",
+  "config_sha256": "b2eec7064febb672ba2398a1aa9557d054f118bf56e9b6ceb9c0a2ac2d543c81",
+  "dataset_sha256": "5faaca09682d215eb5f15b287738de749c254c530bf28e09b5dcde9263e2b1cb",
+  "plan": {
+    "status": "not_run_awaiting_approval",
+    "experiment_id": "tourism_v1",
+    "model": "gpt-5.4-2026-03-05",
+    "base_url": "https://api.openai.com/v1",
+    "reasoning_effort": "none",
+    "schema_calls": 1,
+    "dialogue_calls": 18,
+    "extraction_calls": 10,
+    "planned_calls": 29,
+    "max_calls": 29,
+    "max_input_tokens": 464000,
+    "max_output_tokens": 41400,
+    "estimated_max_cost_usd": 1.781,
+    "max_cost_usd": 2.0,
+    "pricing": {
+      "input_per_million": 2.5,
+      "output_per_million": 15.0,
+      "cached_input_per_million": 0.25
+    },
+    "retry_count": 0,
+    "case_ids": [
+      "T01",
+      "T02",
+      "T03",
+      "T04",
+      "T05",
+      "T06",
+      "T07",
+      "T08",
+      "T09",
+      "T10"
+    ],
+    "condition": "固定順序・各ケース1回・固定の利用者発言。生成スキーマ案と参照スキーマによる抽出評価を分離。",
+    "human_review": "not_run; generated schema and semantic case results require manual adjudication"
+  },
+  "protected_files": {
+    ".gitattributes": {
+      "sha256": "217880b485cca4b8bb35b00575b92d97646d00561bcf01f1e2163c01d3f18bf1",
+      "git_blob": "563f5e4395cd6fec1cc94cacb6521046cbe194ed"
+    },
+    ".github/workflows/ci.yml": {
+      "sha256": "abd80bfb5e9aff484d5e0490f71a9eade586147f8a1e12742c43c10ae5dc394c",
+      "git_blob": "194f0d3baa594b67da6934fa9b8154c9a1ce13b8"
+    },
+    ".gitignore": {
+      "sha256": "8dd1ae1ae8d8a89bcbc628f47b45adede53f3d97c3a0a2ffa56e24513452d9e2",
+      "git_blob": "178874fde02e2a8c5e274c22da6b1344f629bc48"
+    },
+    "backend/app/__init__.py": {
+      "sha256": "2fdd84935a795dea8dfd3b75c3113708f310f76380f00650476853f5b90c939c",
+      "git_blob": "4438d5f578a621732e8fd3ff97317ba6bbfd967c"
+    },
+    "backend/app/fixtures.py": {
+      "sha256": "d68671c4859f80c8d794955eb12b76d5bce20ea37262cb213aa992198a783283",
+      "git_blob": "60c36fe14dd2cedbf140a857cc28d2842c7d41d4"
+    },
+    "backend/app/main.py": {
+      "sha256": "56cf005957c491220c2f263e341f9c7b344eea817c7539d2d586257fdbaa56a2",
+      "git_blob": "ab9540e76325c6b7df41d869e18d08c50e4492f0"
+    },
+    "backend/app/models.py": {
+      "sha256": "bd074549fb32108a471d754135df1f96a68cf53caf1c1f4e233672174d69d2e0",
+      "git_blob": "0dbf6c00a18bce9d63950be860f86e9e5d906205"
+    },
+    "backend/app/prompts.py": {
+      "sha256": "e79443366d226e96cb9f4a695d7efaa3a3dd1d1b574d71c06ca9ccc22122e90f",
+      "git_blob": "6bf43d14c730a3656d9e4c5cb25b59ab611fba30"
+    },
+    "backend/app/providers.py": {
+      "sha256": "a560319e739426ab06684967cfe06a3848afe3e8cd7a869d3d41c2811950f186",
+      "git_blob": "4ba96f57025038b500a1a2a481af9828ebddc18f"
+    },
+    "backend/app/service.py": {
+      "sha256": "0c631da0f932c7de1716203364d45ba47c90bfb55b78d2e21bc4d57069f45853",
+      "git_blob": "569a1a9902ed94c9c7bca81f816cd682c256c391"
+    },
+    "backend/app/store.py": {
+      "sha256": "53989ef747c990e52ac53983a5c04036e74b5aa562e4cd5d28a5528e76e34348",
+      "git_blob": "d6cf6c8d7bf35ee40ba93abdd2379cde4bd02a04"
+    },
+    "backend/app/validation.py": {
+      "sha256": "1d2b4007575f65eae8aa74f4653d32df0ae7d1144fffc02b35bc9c4f45191d4a",
+      "git_blob": "354857403ad76f2297892d2d2407c59698f13d7b"
+    },
+    "backend/requirements.lock.txt": {
+      "sha256": "60de19f2202221a17457828eea6d65d320f58031e03fd564af29f2cc70f6391a",
+      "git_blob": "ac14f69300bf3c5e04ed61981d62b1ad506bc1db"
+    },
+    "backend/requirements.txt": {
+      "sha256": "626e1ffd31a73ccdccc3c2be63dd9390a41f307c0e9a1d0e0b87b8e1fe8c200c",
+      "git_blob": "4318e1d65ba60daa5fd57adad86020946c31d80a"
+    },
+    "backend/tests/conftest.py": {
+      "sha256": "6425e5a501c2258f003b2da3266a6b565c324c51914c6feeb7b78e4d40a120f0",
+      "git_blob": "68345fe7647f84b24dfd3c7a21fb6fd7df994e24"
+    },
+    "backend/tests/test_confirmation_points.py": {
+      "sha256": "27ba8c54a641c9d5c71af233b3b308ca9038272541dcf4b39c56e37d46336e8d",
+      "git_blob": "946f082fc48f24362df198ebbb98340a20052cff"
+    },
+    "backend/tests/test_evaluation_cases.py": {
+      "sha256": "f5f13c5824bd1f8377f9bee4a302a99241310aa5ec76023de0b652e8ba43a6b2",
+      "git_blob": "a2b7bdfebe9e8e4d32d21dbab4869e74c6da1ce6"
+    },
+    "backend/tests/test_evaluation_harness.py": {
+      "sha256": "fb34e765463ff4b56f7ae6b382714a8c4bc867ceefbd508d5645c70740f39284",
+      "git_blob": "15c11591364b1e9bb52c5ba83667dcedc31aa7d2"
+    },
+    "backend/tests/test_llm_recording.py": {
+      "sha256": "33b1fa9f998676ddec0100159630d2d3b544b727b17aa099428a5d5fc56ad036",
+      "git_blob": "65202021719d8b8a8e4471e6998d5b2b8b37a04b"
+    },
+    "backend/tests/test_provider_validation.py": {
+      "sha256": "147015664280b8117a160ab058b4ff3db98e249d8b95b798932dcac30f9f3ce6",
+      "git_blob": "70c73513185ec706332722d7546813e62785c2e6"
+    },
+    "backend/tests/test_review_only.py": {
+      "sha256": "9091cf09ad54f3732e9b42b1e0cffa175719c90397c81a6870a3de4a9e534631",
+      "git_blob": "3ee4a4b801b8d7e20b1b57e70236cefa1d762efc"
+    },
+    "backend/tests/test_semantics.py": {
+      "sha256": "9550fbd3a7895b5711ba1de6e0e573e100f9271221a9c6021c543a081fa52a8a",
+      "git_blob": "0c8247cfe3200ed6e4a83157f440bd4f44120c3e"
+    },
+    "backend/tests/test_workflow.py": {
+      "sha256": "bcab9662e4794e074d2413e843d2032ca9ff9cb0f1665853f9d27e7a44af53a3",
+      "git_blob": "be0316c8e549b3a75f48f848055320604d49c565"
+    },
+    "docs/evaluation/api-execution-proposal.md": {
+      "sha256": "54fad2b703a6191878b3d7aefaf6d2db1f39903f11ed706a560f443b649535fd",
+      "git_blob": "29c33704d38691fcade59f16f92b4bd8d752d3f8"
+    },
+    "docs/evaluation/cases-v1.md": {
+      "sha256": "0392fe376f228ea93333349e869f4c478327b9c8bdcadea742050a6683c18d54",
+      "git_blob": "2ed142622de483819727a8a98340a60856d593d7"
+    },
+    "docs/evaluation/commands.md": {
+      "sha256": "585e568d7db24e27b894a8e80cec36dae6204a11b43e627cb3a2970533051134",
+      "git_blob": "7724a5c94dcc1014656ae767a28db27b1d52ae07"
+    },
+    "docs/evaluation/implementation-review.md": {
+      "sha256": "99d94dab1dcdf31de0b428a54ddb4c17aca31115d3dc82fb5a67a95d7fb166d1",
+      "git_blob": "23b79f3383cda21e8030dad5c44fdbdaa1b846d8"
+    },
+    "docs/evaluation/protocol-v1.md": {
+      "sha256": "88a4078d156e953c380892a2fcd3880fe5e6be25bffa7bdc2f465877374ff53e",
+      "git_blob": "23a79e477f8f8c6438a7754c8344d336cb59b522"
+    },
+    "evaluation/__init__.py": {
+      "sha256": "6fef25d9c3b7f8139c29a7a611b468440cfce92591e175e82855404b267b2fb9",
+      "git_blob": "1e0d681933aa700d7fc46a13afe6e5883db4e91f"
+    },
+    "evaluation/budget.py": {
+      "sha256": "c147ba609142c39a2bd9d071c088eb1dfd6825b250f427941688fc9ef19e1c76",
+      "git_blob": "dbc64b7a3daee77b11f1661fbae386ce5b9cd56d"
+    },
+    "evaluation/cases/tourism_v1.json": {
+      "sha256": "047151d9e76a99aff6dd6c4139bde427ac01461804da66208546ffd90ba19aaf",
+      "git_blob": "799a5a27cd393b1305559bd425d28eafd18cc751"
+    },
+    "evaluation/cli.py": {
+      "sha256": "8aee7d8d1af928dbecde6fbb9fccd2722801d260d96d4139d70d3aa6c3a4af61",
+      "git_blob": "1dcf44867ddbe5b64864eef5f07d1fd37c034d02"
+    },
+    "evaluation/config/tourism_v1.json": {
+      "sha256": "69d530d8e06fad88582091fc81f27aeb13cca247f1d80edcf6e9e2ae48f7c88c",
+      "git_blob": "ff92da0e00cd342d2c58cc0191c8fe818cc3dfe0"
+    },
+    "evaluation/freeze.py": {
+      "sha256": "e2ad5382bd6cd0c7f0a173e2619eb51734a8f4885d40296a0947e07dfc53af73",
+      "git_blob": "0a306d57d8a5959597095f3e9b3b5a3565016e44"
+    },
+    "evaluation/metrics.py": {
+      "sha256": "585bb1deb2660bcd3585e1f02899b139717e2e4307d134d4ef97c61bde1fffba",
+      "git_blob": "c240870e2ff95ab218a37363792fc0076da93c19"
+    },
+    "evaluation/protocol.py": {
+      "sha256": "c876ae319854eb473b3ac55eea70228a124dcdd3e346b5dfa4a4aa0c111b1d9c",
+      "git_blob": "3849e9eaa01ec89b26308e1cc48f29e972020280"
+    },
+    "evaluation/runner.py": {
+      "sha256": "8a9b2f05db23836fe21383f7888538840af238dc5f93553d24843511d5e30186",
+      "git_blob": "a5c8300fefcf92d698841bd009f9c54d07d02a90"
+    },
+    "frontend/playwright.config.ts": {
+      "sha256": "e8775462891a32450db49a231bd5c3af27aee4462f5b1f355b5838301c735832",
+      "git_blob": "ca32b542d27d7baba71978b91dd94b3e8ac5689b"
+    },
+    "frontend/src/App.tsx": {
+      "sha256": "732711b8dea552a862b09f1246cc7cb6fc5021a8f5de95f4df86008faecf8981",
+      "git_blob": "e0123c8312c6e3dc28f5533018953cff18f34d16"
+    },
+    "frontend/src/api.ts": {
+      "sha256": "bec227779d9eab132a8a5824fa01ed84c0fe61fe2c8f988e02db0669b9d206fd",
+      "git_blob": "f0af5b35e49a915b20b19d5b11f099f355e33a5e"
+    },
+    "frontend/tests/confirmation.spec.ts": {
+      "sha256": "bd88265c6b21abe685d9680ff850223965028f42c9983e17349e80c4fc472540",
+      "git_blob": "548631051e659fe1ee704bc46a674d864d5d79fa"
+    },
+    "frontend/tests/workflow.spec.ts": {
+      "sha256": "39b1c8d96ae8e91d8f761eeccac61196a288386f9091be42857d2831e4947d68",
+      "git_blob": "5cc5250ff89820bd30c8c6a0ff55338d33b2b1b0"
+    }
+  }
+}

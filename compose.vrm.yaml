@@ -1,0 +1,11 @@
+services:
+  api:
+    environment:
+      RDP_GUIDE_ASSET_DIR: /opt/rdp-guide-assets
+    volumes:
+      - type: bind
+        source: ${RDP_COMPOSE_VRM_DIR:?許諾済みVRMとmanifest.jsonがあるフォルダーを指定してください}
+        target: /opt/rdp-guide-assets
+        read_only: true
+        bind:
+          create_host_path: false

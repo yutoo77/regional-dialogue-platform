@@ -1,0 +1,74 @@
+name: Local application checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  offline-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:18-bookworm
+        env:
+          POSTGRES_USER: rdp_ci
+          POSTGRES_PASSWORD: rdp_ci_fixture
+          POSTGRES_DB: rdp_ci_test
+        ports:
+          - '127.0.0.1:55439:5432'
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U rdp_ci -d rdp_ci_test"
+          --health-interval 5s --health-timeout 3s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: python -m venv .venv
+      - run: .venv/bin/python -m pip install -r backend/requirements.lock.txt
+      - run: .venv/bin/python -m pytest -q
+        env:
+          RDP_TEST_DATABASE_URL: 'host=127.0.0.1 port=55439 dbname=rdp_ci_test user=rdp_ci password=rdp_ci_fixture'
+      - run: .venv/bin/python -m evaluation.cli preflight
+      - run: .venv/bin/python scripts/verify-published-evidence.py
+      - run: .venv/bin/python -m pip check
+      - run: npm ci
+        working-directory: frontend
+      - run: npm run build
+        working-directory: frontend
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - run: npm run test:e2e
+        working-directory: frontend
+  compose-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      COMPOSE_PROJECT_NAME: rdp-ci-smoke
+      RDP_COMPOSE_PORT: 18066
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Start the keyless Compose demo
+        run: |
+          umask 077
+          mkdir -p .local/compose
+          chmod 0700 .local/compose
+          for secret in db-admin-password db-app-password; do
+            openssl rand -hex 32 > ".local/compose/$secret"
+            chmod 0444 ".local/compose/$secret"
+          done
+          docker compose config --quiet
+          docker compose up --build -d --wait --wait-timeout 170
+      - run: python3 .github/scripts/smoke-compose.py "$COMPOSE_PROJECT_NAME"
+      - if: failure()
+        run: docker compose ps --all
+      - if: always()
+        run: docker compose down --volumes

@@ -1,0 +1,20 @@
+services:
+  api:
+    image: rdp-local:${RDP_IMAGE_TAG:-dev}-speech
+    build:
+      context: .
+      target: speech
+    environment:
+      STT_MODEL_PATH: /opt/rdp-models/whisper
+      STT_LANGUAGE: ${STT_LANGUAGE:-ja}
+      STT_BEAM_SIZE: ${STT_BEAM_SIZE:-1}
+      STT_VAD_FILTER: ${STT_VAD_FILTER:-true}
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+    volumes:
+      - type: bind
+        source: ${RDP_COMPOSE_STT_MODEL_DIR:?取得済みfaster-whisperモデルの絶対パスを指定してください}
+        target: /opt/rdp-models/whisper
+        read_only: true
+        bind:
+          create_host_path: false

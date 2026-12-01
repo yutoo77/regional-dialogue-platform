@@ -1,0 +1,21 @@
+{
+  "method_id": "codex_cli_pilot_v1",
+  "origin": "codex_cli_chatgpt",
+  "model": "gpt-6.1-sol",
+  "reasoning_effort": "low",
+  "authentication": "chatgpt",
+  "case_ids": ["T01", "T02", "T03"],
+  "max_invocations": 3,
+  "timeout_seconds": 300,
+  "require_usage_available": true,
+  "dataset_path": "evaluation/cases/tourism_v1.json",
+  "comparison_candidate": {
+    "model": "gpt-6-luna",
+    "reasoning_effort": "low",
+    "status": "not_scheduled"
+  },
+  "evaluation_scope": "extraction_from_fixed_user_transcript_and_reference_schema",
+  "dialogue_generation": false,
+  "schema_generation": false,
+  "retries": 0
+}

@@ -1,0 +1,23 @@
+{
+  "experiment_id": "tourism_v1",
+  "dataset_path": "evaluation/cases/tourism_v1.json",
+  "model": "gpt-5.4-2026-03-05",
+  "base_url": "https://api.openai.com/v1",
+  "reasoning_effort": "none",
+  "response_format": "json_object",
+  "timeout_seconds": 60,
+  "max_completion_tokens": {
+    "schema": 2400,
+    "dialogue": 500,
+    "extract": 3000
+  },
+  "max_input_tokens_per_call": 16000,
+  "max_calls": 29,
+  "max_cost_usd": 2.0,
+  "pricing": {
+    "input_per_million": 2.5,
+    "output_per_million": 15.0,
+    "cached_input_per_million": 0.25
+  },
+  "retries": 0
+}

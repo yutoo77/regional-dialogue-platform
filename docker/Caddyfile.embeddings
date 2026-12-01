@@ -1,0 +1,28 @@
+{
+	admin off
+}
+
+http://127.0.0.1:11434 {
+	bind 127.0.0.1
+	@tags {
+		method GET
+		path /api/tags
+	}
+	@embed {
+		method POST
+		path /api/embed
+	}
+	route {
+		reverse_proxy @tags {$RDP_ENGINE_UPSTREAM} {
+			header_up -Authorization
+			header_up -Cookie
+			header_up -Origin
+		}
+		reverse_proxy @embed {$RDP_ENGINE_UPSTREAM} {
+			header_up -Authorization
+			header_up -Cookie
+			header_up -Origin
+		}
+		respond 404
+	}
+}

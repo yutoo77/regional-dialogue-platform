@@ -1,0 +1,23 @@
+# Optional for an existing private Unix-socket bridge. Load after compose.host-services.yaml.
+x-host-sockets: &host-sockets
+  volumes:
+    - type: bind
+      source: ${RDP_COMPOSE_HOST_SOCKET_DIR:?エンジン用の専用Unixソケットディレクトリを指定してください}
+      target: /run/rdp-host-services
+      read_only: true
+      bind:
+        create_host_path: false
+
+services:
+  voicevox-proxy:
+    <<: *host-sockets
+    environment:
+      RDP_ENGINE_UPSTREAM: unix//run/rdp-host-services/voicevox.sock
+  embeddings-proxy:
+    <<: *host-sockets
+    environment:
+      RDP_ENGINE_UPSTREAM: unix//run/rdp-host-services/ollama.sock
+  worker-embeddings-proxy:
+    <<: *host-sockets
+    environment:
+      RDP_ENGINE_UPSTREAM: unix//run/rdp-host-services/ollama.sock

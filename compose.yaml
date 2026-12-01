@@ -1,0 +1,130 @@
+x-rdp-image: &rdp-image
+  image: rdp-local:${RDP_IMAGE_TAG:-dev}
+  build: .
+  init: true
+  restart: unless-stopped
+  environment: &rdp-environment
+    AI_MODE: demo
+    AI_GENERATION_ENABLED: ${RDP_COMPOSE_GENERATION_ENABLED:-true}
+    AI_KNOWLEDGE_ROUTING: ${RDP_COMPOSE_KNOWLEDGE_ROUTING:-rules}
+    RDP_DIALOGUE_STYLE: ${RDP_COMPOSE_DIALOGUE_STYLE:-current}
+    RDP_KNOWLEDGE_SEARCH: ${RDP_COMPOSE_KNOWLEDGE_SEARCH:-legacy}
+    RDP_GUIDANCE_ANSWER: ${RDP_COMPOSE_GUIDANCE_ANSWER:-sealed}
+    RDP_SEMANTIC_TOPICS: ${RDP_COMPOSE_SEMANTIC_TOPICS:-false}
+    RDP_SEMANTIC_TOPIC_JUDGE: ${RDP_COMPOSE_SEMANTIC_TOPIC_JUDGE:-embedding}
+    RDP_JOB_WORKER: external
+  secrets:
+    - db_password
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  read_only: true
+  tmpfs:
+    - /tmp
+  stop_grace_period: 6m
+  depends_on:
+    db:
+      condition: service_healthy
+
+services:
+  db:
+    image: postgres:18-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_admin_password
+    secrets:
+      - db_admin_password
+      - db_password
+    configs:
+      - source: postgres_init
+        target: /docker-entrypoint-initdb.d/01-rdp.sh
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "PGPASSWORD=\"$$(cat /run/secrets/db_password)\" psql -h 127.0.0.1 -U rdp -d rdp -Atqc 'SELECT 1' | grep -qx 1"]
+      interval: 5s
+      timeout: 4s
+      retries: 10
+    networks:
+      - data
+
+  api:
+    <<: *rdp-image
+    environment:
+      <<: *rdp-environment
+      RDP_ACOUSTIC_PACING: ${RDP_ACOUSTIC_PACING:-0}
+      RDP_VISITOR_REQUIRE_EXPLICIT_CONSENT: ${RDP_VISITOR_REQUIRE_EXPLICIT_CONSENT:-false}
+    ports:
+      - "127.0.0.1:${RDP_COMPOSE_PORT:-8066}:8080"
+    networks:
+      - data
+      - edge
+    healthcheck:
+      test: ["CMD", "python", "/app/docker/run.py", "--health"]
+      interval: 10s
+      timeout: 7s
+      retries: 6
+
+  web:
+    image: caddy:2-alpine
+    network_mode: service:api
+    restart: unless-stopped
+    user: "10001:10001"
+    environment:
+      XDG_DATA_HOME: /tmp
+      XDG_CONFIG_HOME: /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+    configs:
+      - source: caddy_http
+        target: /etc/caddy/Caddyfile
+    depends_on:
+      api:
+        condition: service_started
+        restart: true
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-T", "5", "-O", "/dev/null", "http://127.0.0.1:8080/api/health"]
+      interval: 10s
+      timeout: 7s
+      retries: 6
+
+  worker:
+    <<: *rdp-image
+    # Compose may export both builds concurrently. Keep their destination tags distinct.
+    image: rdp-local:${RDP_IMAGE_TAG:-dev}-worker
+    command: ["python", "-m", "backend.app.worker"]
+    networks:
+      - data
+      - edge
+    healthcheck:
+      test: ["CMD", "python", "-m", "backend.app.worker", "--health"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+
+configs:
+  caddy_http:
+    file: ./docker/Caddyfile
+  postgres_init:
+    file: ./docker/postgres-init.sh
+
+secrets:
+  db_admin_password:
+    file: ${RDP_COMPOSE_DB_ADMIN_SECRET:-./.local/compose/db-admin-password}
+  db_password:
+    file: ${RDP_COMPOSE_DB_APP_SECRET:-./.local/compose/db-app-password}
+
+networks:
+  data:
+    internal: true
+  edge:
+
+volumes:
+  postgres_data:

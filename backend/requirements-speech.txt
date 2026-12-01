@@ -1,0 +1,2 @@
+# Optional: install only in the chosen STT runtime. Model weights are separate.
+faster-whisper==1.2.1

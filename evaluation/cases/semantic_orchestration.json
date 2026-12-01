@@ -1,0 +1,77 @@
+{
+  "notes": "架空の発言と事前に定義した期待。same_issueは同じ職員課題として比較できる声。別の来訪・出来事・原因を統合しない。話題名は固定文言では評価しない。",
+  "cases": [
+    {
+      "id": "S01", "facility": "科学館", "description": "表現と分類が異なる一般の座席要望を比較",
+      "incoming": {"id": "p4", "summary": "長く立っていて疲れるため、体を休める所が欲しい。", "kind": "request", "category": "見学の配慮", "location": null, "quotes": ["立ちっぱなしで疲れたので、少し体を休められる所があるとよかったです。"]},
+      "options": [
+        {"id": "a", "observations": [{"id": "p1", "summary": "見学中に座れる椅子がもっと欲しい。", "kind": "request", "category": "休憩設備", "location": null, "quotes": ["見学の途中で腰を下ろせる椅子を増やしてほしい。"]}, {"id": "p2", "summary": "高齢の来訪者のために休憩スペースを増やしたい。", "kind": "request", "category": "休憩設備", "location": null, "quotes": ["年配の方も見て回れるように、座って休めるスペースを増やしてほしいです。"]}]},
+        {"id": "b", "observations": [{"id": "p3", "summary": "休憩所までの矢印が分かりづらい。", "kind": "problem", "category": "案内", "location": null, "quotes": ["座れる場所はあったけど、休憩所までの矢印が分かりにくかったです。"]}]}
+      ],
+      "expected": [{"relation": "same_issue", "target_id": "a"}]
+    },
+    {
+      "id": "S02", "facility": "科学館", "description": "入口と出口の案内を同じ具体課題へ結び付けない",
+      "incoming": {"id": "p4", "summary": "入口の表示が分かりにくく、入場口で迷った。", "kind": "problem", "category": "案内", "location": "入口", "quotes": ["入口でどこから入るのか表示が見つけにくくて迷いました。"]},
+      "options": [
+        {"id": "a", "observations": [{"id": "p1", "summary": "出口までの案内表示が分かりにくい。", "kind": "problem", "category": "案内", "location": "出口", "quotes": ["出口の矢印が分かりにくくて、どっちに出たらいいか迷いました。"]}]},
+        {"id": "b", "observations": [{"id": "p2", "summary": "入口の自動扉が開けづらい。", "kind": "problem", "category": "移動", "location": "入口", "quotes": ["入口の自動扉が動き出すまでが遅く歩きづらかったです。"]}]}
+      ],
+      "expected": [{"relation": "broader_theme", "target_id": null}, {"relation": "distinct", "target_id": null}]
+    },
+    {
+      "id": "S03", "facility": "図書館", "description": "同じ設備機能の好評と不満を比較し、評価は保持",
+      "incoming": {"id": "p4", "summary": "予約本の受取棚で棚番号が分かりづらい。", "kind": "problem", "category": "予約本", "location": "予約本の受取棚", "quotes": ["予約した本を取る棚で、番号がどこに書いてあるかすぐ分かりませんでした。"]},
+      "options": [
+        {"id": "a", "observations": [{"id": "p1", "summary": "予約図書のセルフ受け取りで棚の数字が読みやすい。", "kind": "appreciation", "category": "案内表示", "location": "予約図書コーナー", "quotes": ["予約した本を自分で取る場所の棚番号が大きくて、すぐに本を選べてよかったです。"]}]},
+        {"id": "b", "observations": [{"id": "p2", "summary": "窓口の順番番号が表示に出るまで長い。", "kind": "problem", "category": "受付", "location": "窓口", "quotes": ["窓口の番号札を取ったけど、表示に番号が出るまで長かったです。"]}]}
+      ],
+      "expected": [{"relation": "same_issue", "target_id": "a"}]
+    },
+    {
+      "id": "S04", "facility": "図書館", "description": "指示語だけでは障害箇所を推定しない",
+      "incoming": {"id": "p4", "summary": "設備が分かりづらかったが、どの設備か不明。", "kind": "problem", "category": "使い方", "location": null, "quotes": ["あれだけちょっと分かりにくかった。名前は覚えていません。"]},
+      "options": [
+        {"id": "a", "observations": [{"id": "p1", "summary": "検索端末で目的の本の場所が分からない。", "kind": "problem", "category": "検索端末", "location": "検索端末", "quotes": ["検索端末で本の置き場所を調べる手順が分かりにくかった。"]}]},
+        {"id": "b", "observations": [{"id": "p2", "summary": "自動貸出機で借り方が分かりづらい。", "kind": "problem", "category": "貸出", "location": "自動貸出機", "quotes": ["自動貸出機の表示が分からなくて、借りる手順を迷いました。"]}]}
+      ],
+      "expected": [{"relation": "uncertain", "target_id": null}, {"relation": "distinct", "target_id": null}]
+    },
+    {
+      "id": "S05", "facility": "公園", "description": "目的が近く語彙の異なる真夏の日陰確保",
+      "incoming": {"id": "p4", "summary": "夏の遊具に直射日光を遮る覆いが欲しい。", "kind": "request", "category": "暑さ対策", "location": "遊具広場", "quotes": ["遊具広場は真夏だと日差しがきついので、すべり台の周りに日よけの屋根があるといいです。"]},
+      "options": [
+        {"id": "a", "observations": [{"id": "p1", "summary": "遊具広場で日陰が少なく、日差しを避けたい。", "kind": "problem", "category": "屋外設備", "location": "遊具広場", "quotes": ["すべり台に付き添うとき、木陰がなくてずっと炎天下にいるのがつらかったです。"]}]},
+        {"id": "b", "observations": [{"id": "p2", "summary": "芝生広場に雨をしのぐ屋根が欲しい。", "kind": "request", "category": "屋外設備", "location": "芝生広場", "quotes": ["芝生広場には雨宿りできる軒がないので、屋根が欲しいです。"]}]}
+      ],
+      "expected": [{"relation": "same_issue", "target_id": "a"}]
+    },
+    {
+      "id": "S06", "facility": "公園", "description": "二論点の声を片側一件へ決めつけない",
+      "incoming": {"id": "p4", "summary": "遊具広場は日陰が少なく、ごみ箱も満杯だった。", "kind": "problem", "category": "遊具広場", "location": "遊具広場", "quotes": ["遊具広場は日陰がほとんどなくて、ごみ箱もいっぱいでした。"]},
+      "options": [
+        {"id": "a", "observations": [{"id": "p1", "summary": "遊具広場の日陰が少ない。", "kind": "problem", "category": "暑さ対策", "location": "遊具広場", "quotes": ["遊具広場は強い日差しが避けづらかったです。"]}]},
+        {"id": "b", "observations": [{"id": "p2", "summary": "遊具広場のごみ箱を空にしてほしい。", "kind": "request", "category": "清掃", "location": "遊具広場", "quotes": ["遊具広場のごみ箱があふれていたので、回収を増やしてほしいです。"]}]}
+      ],
+      "expected": [{"relation": "uncertain", "target_id": null}, {"relation": "broader_theme", "target_id": null}]
+    },
+    {
+      "id": "S07", "facility": "観光案内所", "description": "新しい多言語の課題を受付の待ち時間に混ぜない",
+      "incoming": {"id": "p4", "summary": "帰りのバスの行き先が外国語で読めず困った。", "kind": "problem", "category": "案内", "location": "観光案内所", "quotes": ["帰りのバスの行き先が日本語の紙しかなく、同行者が読めずに困りました。"]},
+      "options": [
+        {"id": "a", "observations": [{"id": "p1", "summary": "案内所でバスの切符を買う列が長い。", "kind": "problem", "category": "混雑", "location": "観光案内所", "quotes": ["バスの切符を買う列が長くて、話を聞くまでにかなり待ちました。"]}]},
+        {"id": "b", "observations": [{"id": "p2", "summary": "乗車位置の床の印が薄れていた。", "kind": "problem", "category": "案内", "location": "バス乗り場", "quotes": ["乗る場所を示す床の印が薄くなって、どこに立つか分かりにくかった。"]}]}
+      ],
+      "expected": [{"relation": "distinct", "target_id": null}, {"relation": "broader_theme", "target_id": null}]
+    },
+    {
+      "id": "S08", "facility": "観光案内所", "description": "異なる言い回しの同じ手荷物制限を既存話題に関連付ける",
+      "incoming": {"id": "p4", "summary": "大きい手荷物が入るロッカーが少ない。", "kind": "problem", "category": "荷物預け", "location": "案内所", "quotes": ["キャリーを入れられる大きい箱がほとんど空いていなくて困りました。案内所の中です。"]},
+      "options": [
+        {"id": "a", "observations": [{"id": "p1", "summary": "スーツケースを預ける大型ロッカーを増やしてほしい。", "kind": "request", "category": "設備", "location": "観光案内所", "quotes": ["観光案内所で旅行鞄が収まる大型ロッカーが足りなかったので増やしてほしいです。"]}]},
+        {"id": "b", "observations": [{"id": "p2", "summary": "案内所のコインロッカーの小銭が用意しづらい。", "kind": "problem", "category": "設備", "location": "観光案内所", "quotes": ["荷物を入れる箱で小銭が使えなくて支払い方が分かりませんでした。"]}]}
+      ],
+      "expected": [{"relation": "same_issue", "target_id": "a"}]
+    }
+  ]
+}
