@@ -219,6 +219,15 @@ def test_history_filters_before_pagination_and_recovery_requires_later_same_path
     assert all(item["assessment"] == "later_success" for item in read_trace(
         ops, "fiction", old, hours=24, status="failed", incident="model_timeout")["incidents"])
 
+    for index, field in enumerate(("effort", "prompt_version")):
+        partial = {key: value for key, value in route.items() if key != field}
+        key = 301 + index * 2
+        ops.write([record(key, 100, "provider.call", "error", reason="timeout", **partial),
+                   record(key + 1, 20, "provider.call", "ok", **partial)])
+        detail = read_trace(ops, "fiction", f"{key:032x}", hours=24)
+        assert detail["incidents"][0]["assessment"] == "unknown"
+        assert detail["incidents"][0]["later_success_at"] is None
+
 
 def test_incomplete_trace_keeps_its_root_and_ledger_usage_unknown(tmp_path):
     ops = Diagnostics(Store(tmp_path / "ops.sqlite3"))

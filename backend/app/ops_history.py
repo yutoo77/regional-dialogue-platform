@@ -44,12 +44,12 @@ def _incident_code(row):
 
 def _provider_path(row):
     attrs = row["attributes"]
-    # A known task and model anchor the inference. Compare the remaining
-    # configuration and scope, including demo/real provenance.
+    # Older spans may lack their settings. Two missing values do not establish a match.
     if (row["name"] in {"provider.call", "provider.denied"} and row["survey_id"] and attrs.get("task")
-            and attrs.get("model") and attrs.get("data_mode") in {"demo", "llm"}):
-        return (row["survey_id"], attrs["task"], attrs["model"], attrs.get("effort"),
-                attrs.get("prompt_version"), attrs.get("data_mode"))
+            and attrs.get("model") and attrs.get("effort") and attrs.get("prompt_version")
+            and attrs.get("data_mode") in {"demo", "llm"}):
+        return (row["survey_id"], attrs["task"], attrs["model"], attrs["effort"],
+                attrs["prompt_version"], attrs["data_mode"])
     return None
 
 
