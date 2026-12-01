@@ -826,15 +826,15 @@ class Service:
         return self._respond(conversation_id, message_id, survey, schema, attempt=attempt)
 
     def close(self, conversation_id):
-        if not self.ops:
-            return self._close(conversation_id)
-        _, _, survey = self.context(conversation_id, "extract")
-        with ops_span("conversation.close", sink=self.ops, facility=survey["facility_id"], survey=survey["id"], subject=conversation_id):
-            return self._close(conversation_id)
-
-    def _close(self, conversation_id):
-        """Acknowledge durable source receipt; extraction is a separate persistent job."""
         conversation, schema, survey = self.context(conversation_id, "extract")
+        if not self.ops:
+            return self._close(conversation, schema, survey)
+        with ops_span("conversation.close", sink=self.ops, facility=survey["facility_id"], survey=survey["id"], subject=conversation_id):
+            return self._close(conversation, schema, survey)
+
+    def _close(self, conversation, schema, survey):
+        """Acknowledge durable source receipt; extraction is a separate persistent job."""
+        conversation_id = conversation["id"]
         if conversation["status"] in ("closed", "completed"):
             return self.get_conversation(conversation_id)
         if conversation["status"] != "active":
