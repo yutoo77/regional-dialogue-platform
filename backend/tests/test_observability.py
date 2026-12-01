@@ -113,6 +113,14 @@ def test_overview_aggregates_all_retained_spans_without_double_counting_duration
     assert result["coverage"]["data_modes"] == {"demo": 5, "llm": 0, "unknown": 5100}
     assert next(row for row in result["metrics"] if row["name"] == "turn.request")["p95_ms"] == 180
     assert result["traces"][0]["status"] == "held"
+    options = dict(hours=24, survey=None, subject=None, data_mode="demo", worker_mode="external")
+    usage = read_overview(ops, "fiction", view="usage", **options)
+    current = read_overview(ops, "fiction", view="current", **options)
+    assert current["coverage"] == usage["coverage"] == result["coverage"]
+    assert "metrics" not in current and "history" not in current and "current" not in usage
+    assert usage["response_latency"] == {"name": "turn.request", "count": 5101, "p50_ms": 180, "p95_ms": 180}
+    assert {r["data_mode"] for r in usage["metrics"] if r["name"] == "turn.request"} == {"demo", "unknown"}
+    assert usage["usage"] == result["usage"]
 
 
 def test_terminal_failure_remains_in_history_without_claiming_a_current_model_issue(tmp_path):
@@ -163,12 +171,20 @@ def test_history_filters_before_pagination_and_recovery_requires_later_same_path
         return read_overview(ops, "fiction", hours=24, survey=None, subject=None, data_mode="llm", worker_mode="external")
 
     initial = overview()
+    filtered_history = read_overview(ops, "fiction", hours=24, survey=None, subject=None, data_mode="llm",
+                                     worker_mode="external", view="history")
+    assert filtered_history["history"] == initial["history"] and "metrics" not in filtered_history
     assert initial["alerts"] == [] and initial["current"]["state"] == "clear"
     assert all(item["assessment"] == "unknown" for item in initial["history"]["incidents"])
     assert len(initial["traces"]) == 80 and not any(item["has_failure"] for item in initial["traces"])
     args = {"hours": 24, "survey": None, "subject": None, "status": "failed", "page_size": 2}
     old_failures = read_trace_list(ops, "fiction", page=3, **args)
     assert old_failures["total"] == 6 and len(old_failures["traces"]) == 2
+    unfiltered = {**args, "status": "all", "page_size": 15}
+    page_one = read_trace_list(ops, "fiction", page=1, **unfiltered)
+    page_two = read_trace_list(ops, "fiction", page=2, **unfiltered)
+    assert page_one["total"] == page_two["total"] == 100
+    assert not {r["trace_id"] for r in page_one["traces"]} & {r["trace_id"] for r in page_two["traces"]}
     old = old_failures["traces"][-1]["trace_id"]
     assert old == f"{1:032x}"
     matching = read_trace_list(ops, "fiction", page=1, incident="model_timeout", **args)
@@ -401,6 +417,13 @@ def test_operator_scope_and_actions_are_read_only_and_facility_bound(postgres_ds
         assert jobs_one["oldest_waiting_seconds"] == jobs_two["oldest_waiting_seconds"] == pytest.approx(10800, abs=2)
         assert other.get("/api/ops/current/jobs", params=filters).status_code == 404
         assert other.get("/api/ops/current/jobs", params={"subject": subject_id(started["id"])}).json()["total"] == 0
+        for view in ("usage", "history", "current"):
+            assert other.get("/api/ops", params={"view": view, "survey_id": active["id"]}).status_code == 404
+        usage = admin.get("/api/ops", params={"view": "usage", "survey_id": active["id"]}).json()
+        assert usage["usage"]["requests"] == 1 and usage["usage"]["reserved_usd"] == .4
+        assert usage["response_latency"]["count"] == 2
+        assert admin.get("/api/ops", params={"view": "current", **filters}).json()["current"]["jobs"]["total"] == 2
+        assert admin.get("/api/ops", params={"view": "history", **filters}).json()["history"]["incidents"][0]["code"] == "model_timeout"
         assert admin.get("/api/ops", params=filters).json()["current"]["jobs"]["total"] == 2
         with ops.store.transaction() as conn:
             conn.execute("UPDATE jobs SET state='succeeded' WHERE survey_id=%s", (active["id"],))

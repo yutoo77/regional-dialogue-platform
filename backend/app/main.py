@@ -252,11 +252,12 @@ def create_app(db_path=None, ai_mode=None, provider=None, generation_enabled=Non
     @app.get("/api/ops")
     def overview_ops(request: Request, hours: int = Query(24, ge=1, le=168),
                      subject: str | None = Query(None, pattern=r"^[a-f0-9]{32}$"),
+                     view: Literal["full", "current", "usage", "history"] = "full",
                      survey_id: str | None = Query(None, min_length=1, max_length=120)):
         diagnostics, facility = ops_access(request)
         try:
             return read_ops_overview(diagnostics, facility, hours=hours, survey=survey_id, subject=subject, data_mode=mode,
-                                     worker_mode=worker_mode if generation_enabled and budget_ready else "disabled")
+                                     worker_mode=worker_mode if generation_enabled and budget_ready else "disabled", view=view)
         except LookupError:
             raise HTTPException(404) from None
 

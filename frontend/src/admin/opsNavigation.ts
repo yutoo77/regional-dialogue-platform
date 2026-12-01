@@ -1,7 +1,7 @@
 import { navigateTo } from '../navigation';
 
 const route = '/admin/diagnostics';
-const panels = ['documents', 'jobs', 'history'] as const;
+const panels = ['documents', 'jobs', 'history', 'usage'] as const;
 export type OpsPanel = typeof panels[number];
 export type OpsScope = { survey: string; hours: number; subject: string; status: 'all' | 'failed' | 'held';
   view: OpsPanel | ''; page: number; trace: string; incident: string };

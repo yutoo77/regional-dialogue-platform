@@ -44,6 +44,25 @@ async function environment(page: Page, role = 'admin') {
     if (url.pathname.startsWith('/api/ops/traces/')) return route.fulfill({ json: {
       spans: [trace], truncated: false, incidents: [incident],
     } });
+    if (url.searchParams.get('view') === 'usage') {
+      const empty = url.searchParams.get('hours') === '1';
+      const noCalls = empty || url.searchParams.get('hours') === '168';
+      const metric = { name: 'worker.job', data_mode: 'demo', task: 'extract', model: null, effort: null,
+        count: 3, p50_ms: 4000, p95_ms: 5500, queue_known: 2, queue_p95_ms: 8000, retried: 1,
+        outcomes: { ok: 3 }, reasons: {}, reservation_known: 0, estimate_known: 0, token_usage_known: 0 };
+      return route.fulfill({ json: {
+        sample_size: empty ? 0 : 5, scope: { survey_id: survey.id, since: stamp - 86400, data_as_of: stamp }, retention_days: 14,
+        response_latency: { name: 'turn.request', count: empty ? 0 : 2, p50_ms: empty ? null : 1200, p95_ms: empty ? null : 2040 },
+        activity: { typed_replies: 2, routed_to_guidance: 1, guidance: 1, searched_again: 1 },
+        coverage: { data_modes: { demo: empty ? 0 : 3, llm: empty ? 0 : 2, unknown: 0 }, dropped_spans: 0,
+          last_write_failure_at: empty ? stamp : null, retention_limited: false, unscoped_spans: 0 },
+        usage: noCalls ? { requests: 0, denied: 0, token_usage_known: 0, estimate_known: 0, reservation_known: 0,
+          input_tokens: null, output_tokens: null, estimate_usd: null, reserved_usd: null } : { requests: 2, denied: 1, token_usage_known: 1, estimate_known: 1, reservation_known: 2,
+          input_tokens: 300, output_tokens: 50, estimate_usd: 0.002, reserved_usd: 0.045 },
+        metrics: empty ? [] : noCalls ? [metric] : [metric, { ...metric, name: 'provider.call', model: 'fixture-model', data_mode: 'llm', task: 'dialogue',
+          effort: 'low', prompt_version: 'test-v1', count: 2, outcomes: { ok: 1, error: 1 } }],
+      } });
+    }
     return route.fulfill({ json: {
       sample_size: 2, truncated: false, retention_days: 14, metrics: [], traces: [],
       current: { state: 'attention', expired_sources: docs(applicable), jobs: jobs() }, history: { incidents: [incident] },
@@ -137,6 +156,10 @@ test('history filters and pages in the server before drilling to evidence', asyn
   await expect(page.getByRole('heading', { name: '個別処理' })).toBeFocused();
   await expect(page.getByText('利用台帳を確認できず、モデルに送信していません')).toBeVisible();
   await expect(page.getByText(/元の会話の結果は別途確認してください/)).toBeVisible();
+  const stage = page.locator('.ops-timeline summary').first();
+  await stage.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.ops-span dd').first()).toBeVisible();
   const detail = state.requests.at(-1);
   expect(detail?.pathname).toBe(`/api/ops/traces/${secondTrace}`);
   expect(detail?.searchParams.get('hours')).toBe('168');
@@ -154,4 +177,38 @@ test('viewer and forged return targets cannot open the operations workflow', asy
   await page.goto('/admin/knowledge?return_to=https%3A%2F%2Finvalid.example%2Fadmin%2Fdiagnostics&source_id=fixture-source');
   await expect(page.getByRole('link', { name: '運用状況へ戻る' })).not.toBeVisible();
   expect(state.mutations).toEqual([]);
+});
+
+test('usage is directly reachable and scoped, with separate timings, provenance and missing data', async ({ page }) => {
+  const { requests, mutations } = await environment(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/admin/diagnostics?survey=ops-survey');
+  const entry = page.getByRole('button', { name: /利用状況 応答時間/ });
+  await entry.click();
+  const panel = page.getByRole('region', { name: '利用状況', exact: true });
+  await expect(panel.getByRole('heading', { level: 2 })).toBeFocused();
+  await expect(panel.getByText('1.2秒', { exact: false }).first()).toBeVisible();
+  await expect(panel.getByText('実AI設定・模擬設定', { exact: true }).or(panel.getByText('模擬設定・実AI設定', { exact: true }))).toBeVisible();
+  await panel.locator('summary').filter({ hasText: '会話後の整理' }).click();
+  await expect(panel.getByText('開始までの待機 P95')).toBeVisible();
+  await panel.getByLabel('処理時間の内訳').selectOption('models');
+  await panel.locator('summary').filter({ hasText: 'fixture-model' }).click();
+  await expect(panel.getByText('test-v1')).toBeVisible();
+  await panel.getByText('利用明細', { exact: true }).click();
+  await expect(panel.getByText('0.045 USD · 取得 2 / 2件')).toBeVisible();
+  await expect(panel.getByText('0.002 USD · 取得 1 / 2件')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await panel.getByLabel('期間').selectOption('168');
+  await expect(panel.getByText('対象なし', { exact: true })).toBeVisible();
+  await expect(panel.getByText('取得 0 / 0件', { exact: false })).toHaveCount(0);
+  await panel.getByLabel('期間').selectOption('1');
+  await expect(panel.getByText('この期間の処理記録はありません。')).toBeVisible();
+  await expect(panel.getByText('集計に含まれない記録があります。')).toBeVisible();
+  await expect(panel.getByText('推定費用', { exact: true })).not.toBeVisible();
+  const usage = requests.filter(url => url.searchParams.get('view') === 'usage');
+  expect(usage.map(url => [url.searchParams.get('survey_id'), url.searchParams.get('hours')])).toEqual([[survey.id, '24'], [survey.id, '168'], [survey.id, '1']]);
+  expect(requests.some(url => url.pathname.includes('/traces'))).toBe(false);
+  await panel.getByRole('button', { name: '一覧へ戻る' }).click();
+  await expect(entry).toBeFocused();
+  expect(mutations).toEqual([]);
 });

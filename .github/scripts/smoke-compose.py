@@ -110,6 +110,13 @@ def check(project, origin):
         assert overview["scope"]["survey_id"] == survey and overview["data_mode"] == "demo"
         assert overview["coverage"]["spans"] and overview["worker"]["state"] == "recent"
         assert overview["usage"]["requests"] == 0 and overview["usage"]["estimate_usd"] is None
+        usage = staff.request("/api/ops" + query + "&view=usage")
+        assert usage["response_latency"]["count"] == len(fixture["messages"])
+        assert usage["coverage"]["data_modes"]["demo"] == usage["sample_size"]
+        assert usage["usage"]["requests"] == 0 and "traces" not in usage
+        assert any(row["name"] == "worker.job" and row["queue_known"] for row in usage["metrics"])
+        assert "metrics" not in staff.request("/api/ops" + query + "&view=current")
+        assert "incidents" in staff.request("/api/ops" + query + "&view=history")["history"]
         turn = next(row for row in overview["traces"] if row["name"] == "turn.request")
         detail = staff.request("/api/ops/traces/" + turn["trace_id"] + query)
         assert any(row["name"] == "turn.reply" for row in detail["spans"])

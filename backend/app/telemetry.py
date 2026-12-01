@@ -238,15 +238,33 @@ class Diagnostics:
         return " AND ".join(where), params
 
     def read_rows(self, conn, facility, since, as_of, *, trace=None, subject=None, survey=None, limit=None,
-                  name=None, outcome=None):
+                  name=None, outcome=None, candidates=None, trace_ids=None, analytics=False):
         scope, params = self._scope(facility, since, as_of, trace=trace, subject=subject, survey=survey)
+        if candidates:
+            # A conservative preselection. The canonical classifier receives every
+            # scoped span of each candidate, including its successful parent.
+            # Guidance can preserve a search error under a non-error outcome.
+            reason = "attributes::json->>'reason'" if self.pg else "json_extract(attributes,'$.reason')"
+            possible = "outcome='held'" if candidates == "held" else (
+                "outcome='error' OR (name='guidance' AND " + reason + " IN ('search_failed','search_unavailable'))"
+            )
+            scope += " AND trace_id IN (SELECT trace_id FROM rdp_ops_spans WHERE " + scope + " AND (" + possible + "))"
+            params += params.copy()
+        if trace_ids is not None:
+            if not trace_ids:
+                return
+            scope += " AND trace_id IN (" + ",".join("?" for _ in trace_ids) + ")"
+            params.extend(trace_ids)
         if name:
             scope += " AND name=?"
             params.append(name)
         if outcome:
             scope += " AND outcome=?"
             params.append(outcome)
-        query = "SELECT * FROM rdp_ops_spans WHERE " + scope + " ORDER BY started_at DESC, span_id"
+        columns = "parent_id, name, started_at, duration_ms, outcome, attributes, survey_id" if analytics else "*"
+        query = "SELECT " + columns + " FROM rdp_ops_spans WHERE " + scope
+        if not analytics:
+            query += " ORDER BY started_at DESC, span_id"
         if limit is not None:
             query += " LIMIT ?"
             params.append(limit)
@@ -315,7 +333,9 @@ def metrics(rows):
     groups = {}
     for item in rows:
         attrs = item["attributes"]
-        key = (item["name"], attrs.get("task"), attrs.get("model"), attrs.get("effort"), attrs.get("prompt_version"))
+        mode = attrs.get("data_mode")
+        key = (item["name"], attrs.get("task"), attrs.get("model"), attrs.get("effort"), attrs.get("prompt_version"),
+               mode if mode in {"llm", "demo"} else "unknown")
         group = groups.setdefault(key, {"count": 0, "outcomes": {}, "reasons": {}, "latencies": [],
                                        "queue_latencies": [], "retried": 0, "token_usage_known": 0,
                                        "estimate_known": 0, "reservation_known": 0})
@@ -324,7 +344,8 @@ def metrics(rows):
         for counter, label in (("outcomes", item["outcome"]), ("reasons", attrs.get("reason"))):
             if label:
                 group[counter][label] = group[counter].get(label, 0) + 1
-        group["retried"] += attrs.get("attempts", 0) > 1
+        group["retried"] += (item["name"] in {"turn.reply", "worker.job"} and
+                             item["outcome"] != "skipped" and attrs.get("attempts", 0) > 1)
         if "queue_ms" in attrs:
             group["queue_latencies"].append(attrs["queue_ms"])
         group["token_usage_known"] += "input_tokens" in attrs and "output_tokens" in attrs
@@ -334,10 +355,11 @@ def metrics(rows):
             if attr in attrs:
                 group[attr] = group.get(attr, 0) + attrs[attr]
     result = []
-    for (name, task, model, effort, prompt_version), group in groups.items():
+    for (name, task, model, effort, prompt_version, mode), group in groups.items():
         times = sorted(group.pop("latencies"))
         waiting = sorted(group.pop("queue_latencies"))
-        result.append({"name": name, "task": task, "model": model, "effort": effort, "prompt_version": prompt_version, **group,
+        result.append({"name": name, "task": task, "model": model, "effort": effort, "prompt_version": prompt_version,
+                       "data_mode": mode, "queue_known": len(waiting), **group,
                        "queue_p95_ms": waiting[math.ceil(len(waiting) * .95) - 1] if waiting else None,
                        "p50_ms": times[math.ceil(len(times) * .5) - 1], "p95_ms": times[math.ceil(len(times) * .95) - 1]})
     return sorted(result, key=lambda group: (-group["count"], group["name"]))
