@@ -9,6 +9,7 @@ import sqlite3
 from pathlib import Path
 from threading import Lock
 from contextlib import asynccontextmanager
+from typing import Literal
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query, Request
@@ -33,7 +34,9 @@ from .access import install_access_control, visitor_claim
 from .pg_store import PostgresStore
 from .retrieval import HybridRetriever, OllamaEmbeddings
 from .visitor_discovery import discoverable_surveys, invited_survey
-from .ops_overview import read_overview as read_ops_overview, read_trace as read_ops_trace
+from .ops_overview import read_current as read_ops_current, read_overview as read_ops_overview
+from .ops_overview import read_trace as read_ops_trace, read_trace_list as read_ops_trace_list
+from .ops_history import INCIDENT_CODES
 
 ROOT = Path(__file__).resolve().parents[2]
 load_dotenv(ROOT / ".env")
@@ -238,10 +241,12 @@ def create_app(db_path=None, ai_mode=None, provider=None, generation_enabled=Non
     def create_survey(request: Request, data: SurveyCreate):
         return service().create_survey(survey_input(request, data))
 
-    def ops_access(request):
+    def ops_access(request, incident=None):
         actor = getattr(request.state, "staff", None)
         if not ops_available or not actor:
             raise HTTPException(404)
+        if incident is not None and incident not in INCIDENT_CODES:
+            raise HTTPException(422, "診断の種類を確認してください。")
         return service().ops, actor.facility_id
 
     @app.get("/api/ops")
@@ -258,10 +263,38 @@ def create_app(db_path=None, ai_mode=None, provider=None, generation_enabled=Non
     @app.get("/api/ops/traces/{trace_id}")
     def inspect_ops(request: Request, trace_id: str,
                     subject: str | None = Query(None, pattern=r"^[a-f0-9]{32}$"),
-                    survey_id: str | None = Query(None, min_length=1, max_length=120)):
+                    survey_id: str | None = Query(None, min_length=1, max_length=120),
+                    hours: int | None = Query(None, ge=1, le=168),
+                    status: Literal["all", "failed", "held"] = "all", incident: str | None = Query(None, max_length=40)):
+        diagnostics, facility = ops_access(request, incident)
+        try:
+            return read_ops_trace(diagnostics, facility, trace_id, survey=survey_id, subject=subject, hours=hours, status=status,
+                                  incident=incident)
+        except LookupError:
+            raise HTTPException(404) from None
+
+    @app.get("/api/ops/traces")
+    def list_ops_traces(request: Request, hours: int = Query(24, ge=1, le=168),
+                        subject: str | None = Query(None, pattern=r"^[a-f0-9]{32}$"),
+                        survey_id: str | None = Query(None, min_length=1, max_length=120),
+                        status: Literal["all", "failed", "held"] = "all", page: int = Query(1, ge=1, le=2147483647),
+                        page_size: int = Query(20, ge=1, le=100), incident: str | None = Query(None, max_length=40)):
+        diagnostics, facility = ops_access(request, incident)
+        try:
+            return read_ops_trace_list(diagnostics, facility, hours=hours, survey=survey_id, subject=subject, status=status,
+                                       page=page, page_size=page_size, incident=incident)
+        except LookupError:
+            raise HTTPException(404) from None
+
+    @app.get("/api/ops/current/{kind}")
+    def list_ops_current(request: Request, kind: Literal["documents", "jobs"],
+                         subject: str | None = Query(None, pattern=r"^[a-f0-9]{32}$"),
+                         survey_id: str | None = Query(None, min_length=1, max_length=120),
+                         page: int = Query(1, ge=1, le=2147483647), page_size: int = Query(20, ge=1, le=100)):
         diagnostics, facility = ops_access(request)
         try:
-            return read_ops_trace(diagnostics, facility, trace_id, survey=survey_id, subject=subject)
+            return read_ops_current(diagnostics, facility, kind, survey=survey_id, subject=subject, page=page, page_size=page_size,
+                                    worker_mode=worker_mode if generation_enabled and budget_ready else "disabled")
         except LookupError:
             raise HTTPException(404) from None
 

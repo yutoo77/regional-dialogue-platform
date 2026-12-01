@@ -235,7 +235,9 @@ def test_verified_previous_subject_permits_a_short_fee_sentence(fee_subject, exp
 @pytest.mark.parametrize(("case", "paraphrase", "expected"), [
     ("reservation", "団体でご利用の場合は、事前に予約が必要です。", "natural"),
     ("reservation", "団体で利用される場合は、事前に予約してくださいね。", "natural"),
-    ("reservation", "休憩所を団体で利用する場合は、事前予約が必要です。", "natural_with_source_condition"),
+    ("reservation", "ただ、休憩所を団体で利用する場合は、事前予約が必要です。", "natural"),
+    ("reservation", "別館を団体で利用する場合は、事前予約が必要です。", "natural_with_source_condition"),
+    ("reservation", "休憩所を団体で利用する場合は、事前予約が不要です。", "natural_with_source_condition"),
     ("reservation", "団体で利用される場合は、当日予約してくださいね。", "natural_with_source_condition"),
     ("reservation", "個人でご利用の場合は、事前に予約が必要です。", "natural_with_source_condition"),
     ("age", "音の展示は6歳から体験できますよ。", "natural"),

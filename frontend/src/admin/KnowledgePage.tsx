@@ -6,6 +6,7 @@ import KnowledgeBulkImport from './KnowledgeBulkImport';
 import KnowledgeSearch from './KnowledgeSearch';
 import { useStaffAccess } from './StaffAccess';
 import { StaffToolButton } from './StaffToolButton';
+import { opsIdentifier, opsReturnTo } from './opsNavigation';
 import './knowledge.css';
 
 export interface KnowledgeSource {
@@ -33,13 +34,18 @@ const searchKey = (value: string) => value.normalize('NFKC').toLocaleLowerCase('
 export default function KnowledgePage({ survey, demoMode }: { survey?: Survey; demoMode: boolean }) {
   const { account, canManage } = useStaffAccess();
   const facilityId = account?.facility_id || survey?.facility_id || survey?.id || '';
+  const entry = new URLSearchParams(location.search);
+  const returnTo = opsReturnTo(entry.get('return_to'));
+  const requestedSource = returnTo ? opsIdentifier(entry.get('source_id')) : '';
+  const requestedRevision = returnTo ? opsIdentifier(entry.get('revision_id')) : '';
   const [sources, setSources] = useState<KnowledgeSource[]>([]), [loading, setLoading] = useState(!!facilityId), [error, setError] = useState(''), [notice, setNotice] = useState('');
   const [loadError, setLoadError] = useState(''), [loadRevision, setLoadRevision] = useState(0), [conflict, setConflict] = useState(false);
   const [selected, setSelected] = useState<KnowledgeSource | null>(null), [draft, setDraft] = useState<Draft | null>(null), [baseline, setBaseline] = useState(''), [saving, setSaving] = useState(false);
   const [latest, setLatest] = useState<KnowledgeSource | null>(null), [checking, setChecking] = useState(false);
-  const [bulkOpen, setBulkOpen] = useState(false), [searchOpen, setSearchOpen] = useState(false), [filter, setFilter] = useState('all'), [nameQuery, setNameQuery] = useState('');
+  const [bulkOpen, setBulkOpen] = useState(false), [searchOpen, setSearchOpen] = useState(false), [filter, setFilter] = useState(() => returnTo && entry.get('freshness') === 'expired' ? 'expired' : 'all'), [nameQuery, setNameQuery] = useState('');
   const [nameSearchOpen, setNameSearchOpen] = useState(false), [toolsOpen, setToolsOpen] = useState(false);
   const scope = useRef(facilityId); scope.current = facilityId;
+  const openedTicket = useRef('');
   const detailId = useId(), nameSearchId = useId(), menuId = useId();
   const form = useRef<HTMLFormElement>(null), detailHeading = useRef<HTMLHeadingElement>(null);
   const editButton = useRef<HTMLButtonElement>(null), readTarget = useRef<'heading' | 'edit'>('heading');
@@ -62,9 +68,19 @@ export default function KnowledgePage({ survey, demoMode }: { survey?: Survey; d
   useEffect(() => {
     if (!facilityId) return;
     let current = true; setLoading(true); setLoadError('');
-    void api<KnowledgeSource[]>('/knowledge?facility_id=' + encodeURIComponent(facilityId)).then(items => { if (current) setSources(items); }).catch(() => { if (current) setLoadError('資料を読み込めませんでした。'); }).finally(() => { if (current) setLoading(false); });
+    void api<KnowledgeSource[]>('/knowledge?facility_id=' + encodeURIComponent(facilityId)).then(items => {
+      if (!current) return;
+      setSources(items);
+      const ticket = requestedSource && `${facilityId}/${requestedSource}/${requestedRevision}`;
+      if (!ticket || openedTicket.current === ticket) return;
+      openedTicket.current = ticket;
+      const item = items.find(source => source.source_id === requestedSource);
+      if (!item) { setError('指定された案内資料が見つかりません。'); return; }
+      setSelected(item);
+      if (requestedRevision && item.id !== requestedRevision) setNotice('資料が更新されています。現在の版を表示しています。');
+    }).catch(() => { if (current) setLoadError('資料を読み込めませんでした。'); }).finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
-  }, [facilityId, loadRevision]);
+  }, [facilityId, loadRevision, requestedSource, requestedRevision]);
   useEffect(() => {
     if (!draft) return;
     const input = form.current?.querySelector<HTMLInputElement>('input');
@@ -155,6 +171,7 @@ export default function KnowledgePage({ survey, demoMode }: { survey?: Survey; d
     { id:'unknown', label:'日付を確認', accepts:(source:KnowledgeSource) => source.status === 'active' && !['applicable','expired','future'].includes(source.freshness || '') },
     { id:'inactive', label:'期限切れ・適用前', accepts:(source:KnowledgeSource) => ['expired','future'].includes(source.freshness || '') },
     { id:'draft', label:'下書き・終了', accepts:(source:KnowledgeSource) => source.status !== 'active' },
+    ...(returnTo ? [{ id: 'expired', label: '期限切れのみ', accepts: (source: KnowledgeSource) => source.status === 'active' && source.freshness === 'expired' }] : []),
   ];
   const visibleSources = sources.filter((groups.find(group => group.id === filter) || groups[0]).accepts).filter(source => searchKey(source.title).includes(searchKey(nameQuery)));
   const openBulk = () => {
@@ -185,6 +202,7 @@ export default function KnowledgePage({ survey, demoMode }: { survey?: Survey; d
   </div>;
 
   return <section className="knowledge-page">
+    {returnTo && <a className="text-button ops-return-link" href={returnTo}><ArrowLeft size={16} aria-hidden="true" />運用状況へ戻る</a>}
     <header className="knowledge-workspace-header">
       <div className="knowledge-inventory-filters">
         <select aria-label="施設資料の状態" value={filter} onChange={event => setFilter(event.target.value)}>
@@ -327,6 +345,7 @@ export default function KnowledgePage({ survey, demoMode }: { survey?: Survey; d
             <div>
               <h2 ref={detailHeading} tabIndex={-1}>{selected.title}</h2>
               <p>{freshnessLabel(selected)}{selected.fictional && ' · 架空資料'}</p>
+              {returnTo && <p>現在の版 第{selected.version}版 · 適用期間 {selected.effective_from || '開始日不明'}〜{selected.effective_to || '終了日未設定'}</p>}
             </div>
             <div className="knowledge-detail-actions">
               {canManage && <StaffToolButton ref={editButton} label="編集" icon={PencilLine} onClick={editSelected}/>}

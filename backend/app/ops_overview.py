@@ -1,17 +1,13 @@
 """Read-only operational rollups over recorded spans and current business state."""
-from datetime import datetime, timedelta, timezone
 import math
 import time
 
+from .ops_current import current_documents, current_jobs
+from .ops_history import IncidentHistory, TraceHistory, public_span, technical_failure, visitor_operation
 from .telemetry import metrics
 
 
 _MAX_RECENT = 80
-_IO_REASONS = {"timeout", "rate_limit", "http_status", "ledger_unavailable", "connection_or_validation",
-               "connection_failed", "connection_timed_out", "provider_error"}
-_STOPPED_ERRORS = {"cancelled", "interrupted", "browser_disconnected", "budget_denied", "approval_denied"}
-_OUTCOME_PRIORITY = {"skipped": 0, "ok": 1, "fallback": 2, "held": 3, "error": 4}
-_JST = timezone(timedelta(hours=9))
 
 
 class Usage:
@@ -31,29 +27,6 @@ class Usage:
                 totals[key] = (totals[key] or 0) + attrs[key]
 
 
-def _expired_count(conn, facility, as_of):
-    today = datetime.fromtimestamp(as_of, _JST).date()
-    return conn.execute("""SELECT count(*) AS count FROM knowledge_sources s
-        JOIN knowledge_versions v ON (v.id, v.source_id, v.facility_id)=(s.latest_document_id, s.id, s.facility_id)
-        WHERE s.facility_id=%s AND v.status='active' AND v.effective_to < %s""", (facility, today)).fetchone()["count"]
-
-
-def _technical_failure(row):
-    return row["outcome"] == "error" and row["attributes"].get("reason") not in _STOPPED_ERRORS
-
-
-def _visitor_operation(row):
-    return row["name"] == "turn.request" or (row["name"] == "turn.reply" and row["parent_id"] is None)
-
-
-def _operation(row):
-    return _visitor_operation(row) or row["name"] in {"guidance", "worker.job", "schema.setup", "schema.propose"}
-
-
-def _as_public(row):
-    return {key: value for key, value in row.items() if key != "facility"}
-
-
 class Overview:
     def __init__(self, since, as_of, hours):
         self.since = since
@@ -61,59 +34,29 @@ class Overview:
         self.trend = [{"start": since + index * self.bucket, "count": 0, "errors": 0, "held": 0}
                       for index in range(math.ceil((as_of - since) / self.bucket))]
         self.usage = Usage()
-        self.trace_heads = {}
-        self.alerts = {}
-        self.model_failures = {}
-        self.terminal_failures = set()
-        self.user_failures = {}
-        self.attributed_failures = set()
+        self.traces = TraceHistory(_MAX_RECENT + 1)
+        self.history = IncidentHistory()
         self.activity = {"typed_replies": 0, "routed_to_guidance": 0, "guidance": 0, "searched_again": 0}
         self.spans = 0
         self.unscoped_spans = 0
         self.dropped_spans = 0
         self.data_modes = {"llm": 0, "demo": 0, "unknown": 0}
 
-    def alert(self, code, severity, destination, count, trace_id=None):
-        if count:
-            existing = self.alerts.get(code)
-            if existing:
-                existing["count"] += count
-            else:
-                self.alerts[code] = {"code": code, "severity": severity, "destination": destination, "count": count,
-                                     **({"trace_id": trace_id} if trace_id else {})}
-
-    def _observe_trace(self, row):
-        trace_id, outcome = row["trace_id"], row["outcome"]
-        if trace_id not in self.trace_heads:
-            # Rows arrive newest first. Keep only recent trace heads for the UI,
-            # but scan every row for rollups and operator signals.
-            if len(self.trace_heads) > _MAX_RECENT:
-                return
-            self.trace_heads[trace_id] = {"row": row, "status": None, "has_problem": False}
-        head = self.trace_heads[trace_id]
-        if row["parent_id"] is None or (row["name"] == "worker.job" and head["row"]["parent_id"] is not None):
-            head["row"] = row
-        if outcome in {"error", "held", "fallback"}:
-            head["has_problem"] = True
-        if _operation(row):
-            reported = ("skipped" if outcome == "error" and not _technical_failure(row) else outcome)
-            if head["status"] is None or _OUTCOME_PRIORITY.get(reported, 0) > _OUTCOME_PRIORITY.get(head["status"], 0):
-                head["status"] = reported
-
     def observe(self, rows):
         for row in rows:
             self.spans += 1
             self.unscoped_spans += row["survey_id"] is None
-            attrs, name, trace = row["attributes"], row["name"], row["trace_id"]
+            attrs, name = row["attributes"], row["name"]
             self.dropped_spans += attrs.get("dropped_spans", 0)
             mode = attrs.get("data_mode")
             self.data_modes[mode if mode in {"llm", "demo"} else "unknown"] += 1
-            self._observe_trace(row)
-            if _visitor_operation(row):
+            self.traces.observe(row)
+            self.history.observe(row)
+            if visitor_operation(row):
                 index = min(len(self.trend) - 1, int((row["started_at"] - self.since) / self.bucket))
                 point = self.trend[index]
                 point["count"] += 1
-                point["errors"] += _technical_failure(row)
+                point["errors"] += technical_failure(row)
                 point["held"] += row["outcome"] == "held"
             if name == "turn.reply":
                 self.activity["typed_replies"] += 1
@@ -121,47 +64,25 @@ class Overview:
             if name == "guidance":
                 self.activity["guidance"] += 1
                 self.activity["searched_again"] += attrs.get("attempts", 0) > 1
-                reason = attrs.get("reason")
-                if reason in {"search_failed", "search_unavailable"}:
-                    self.alert("search_unavailable", "error", "knowledge", 1, trace)
-                    self.attributed_failures.add(trace)
             if name == "provider.call":
                 self.usage.totals["requests"] += 1
                 self.usage.record(attrs)
             elif name == "provider.denied":
                 self.usage.totals["denied"] += 1
-
-            reason = attrs.get("reason")
-            if reason == "budget_denied" and name == "provider.denied":
-                self.alert("budget_exhausted", "warning", "device", 1, trace)
-                self.attributed_failures.add(trace)
-            if name in {"provider.call", "provider.denied"} and reason in _IO_REASONS:
-                self.model_failures[trace] = self.model_failures.get(trace, 0) + 1
-            if _operation(row) and _technical_failure(row):
-                self.terminal_failures.add(trace)
-                if _visitor_operation(row) or name in {"schema.setup", "schema.propose"}:
-                    self.user_failures[trace] = self.user_failures.get(trace, 0) + 1
             yield row
 
-    def complete(self, worker, queue, expired, worker_mode):
-        for trace, count in self.model_failures.items():
-            if trace in self.terminal_failures:
-                self.alert("model_unavailable", "error", "device", count, trace)
-                self.attributed_failures.add(trace)
-        for trace, count in self.user_failures.items():
-            if trace not in self.attributed_failures:
-                self.alert("processing_failed", "error", "review", count, trace)
-        self.alert("documents_expired", "warning", "knowledge", expired)
-        waiting = sum(row["overdue_count"] for row in queue if row["state"] == "queued")
-        pending = sum(row["count"] for row in queue if row["state"] in {"queued", "running"})
-        failed = sum(row["recent_failed_count"] for row in queue if row["state"] == "failed")
-        self.alert("jobs_failed", "warning", "review", failed)
-        if pending and worker_mode == "disabled":
-            self.alert("generation_paused", "warning", "review", pending)
-        elif (pending and worker["state"] == "stale") or (waiting and worker["state"] == "unknown"):
-            self.alert("worker_unconfirmed", "warning", "review", pending)
-        else:
-            self.alert("jobs_waiting", "warning", "review", waiting)
+
+def _current_alerts(documents, jobs, worker):
+    counts = jobs["by_reason"]
+    waiting_code = "jobs_waiting" if worker["state"] == "recent" else "worker_unconfirmed"
+    return [{"code": code, "count": count, "destination": target, "severity": "warning"} for code, count, target in (
+        ("documents_expired", documents["total"], "knowledge"),
+        ("jobs_failed", counts.get("failed", 0), "review"),
+        ("jobs_stalled", counts.get("lease_expired", 0), "review"),
+        ("jobs_unconfirmed", counts.get("lease_unknown", 0), "review"),
+        (waiting_code, counts.get("queued_overdue", 0) + counts.get("worker_unconfirmed", 0), "review"),
+        ("generation_paused", counts.get("generation_paused", 0), "review"),
+    ) if count]
 
 
 def _check_survey(conn, diagnostics, facility, survey):
@@ -182,35 +103,92 @@ def read_overview(diagnostics, facility, *, hours, survey, subject, data_mode, w
         unscoped = diagnostics.unscoped_count(conn, facility, since, as_of, subject) if survey else overview.unscoped_spans
         worker = {**diagnostics.worker(conn, as_of, worker_mode), "mode": worker_mode}
         queue = diagnostics.queue(conn, facility, since, as_of, survey=survey, subject=subject)
-        expired = _expired_count(conn, facility, as_of) if diagnostics.pg and not (survey or subject) else 0
-    overview.complete(worker, queue, expired, worker_mode)
-    heads = list(overview.trace_heads.values())
-    alerts = sorted(overview.alerts.values(), key=lambda item: (item["severity"] != "error", item["code"]))
+        documents = current_documents(conn, facility, as_of, enabled=diagnostics.pg and not (survey or subject))
+        jobs = current_jobs(conn, facility, as_of, enabled=diagnostics.pg, survey=survey, subject=subject,
+                            worker_mode=worker_mode, worker_state=worker["state"])
+    alerts = _current_alerts(documents, jobs, worker)
+    heads = list(overview.traces.filtered("all"))
     last_failure = diagnostics.last_write_failure(facility)
+    last_failure = last_failure if last_failure is not None and last_failure >= since else None
+    partial = bool(last_failure or overview.dropped_spans or survey and unscoped or hours > diagnostics.keep_days * 24)
+    state = "attention" if alerts else "partial" if partial else "clear" if overview.spans else "unknown"
     return {"scope": {"facility_id": facility, "survey_id": survey, "subject": subject, "hours": hours,
                       "since": since, "data_as_of": as_of}, "data_mode": data_mode,
             "state": "attention" if alerts else "observed" if overview.spans else "unobserved", "alerts": alerts,
+            "current": {"state": state, "expired_sources": documents, "jobs": jobs},
+            "history": {"incidents": overview.history.summaries()},
             "coverage": {"spans": overview.spans, "unscoped_spans": unscoped, "dropped_spans": overview.dropped_spans,
-                         "last_write_failure_at": last_failure if last_failure is not None and last_failure >= since else None,
+                         "last_write_failure_at": last_failure,
                          "retention_limited": hours > diagnostics.keep_days * 24, "data_modes": overview.data_modes},
             "sample_size": overview.spans, "truncated": False, "retention_days": diagnostics.keep_days,
             "metrics": aggregates, "traces_truncated": len(heads) > _MAX_RECENT,
-            "traces": [{**_as_public(head["row"]), "has_problem": head["has_problem"], "status": head["status"] or head["row"]["outcome"]}
-                       for head in heads[:_MAX_RECENT]], "worker": worker, "queue": queue, "activity": overview.activity,
+            "traces": heads[:_MAX_RECENT], "worker": worker, "queue": queue, "activity": overview.activity,
             "usage": overview.usage.totals,
             "trend": overview.trend, "trend_interval_seconds": overview.bucket}
 
 
-def read_trace(diagnostics, facility, trace_id, *, survey=None, subject=None):
+def read_current(diagnostics, facility, kind, *, survey, subject, page, page_size, worker_mode):
     as_of = time.time()
     with diagnostics.store.connection() as conn:
         _check_survey(conn, diagnostics, facility, survey)
-        rows = list(diagnostics.read_rows(conn, facility, as_of - diagnostics.keep_days * 86400, as_of,
-                                          trace=trace_id, survey=survey, subject=subject, limit=1001))
-    if not rows:
-        raise LookupError("Unknown trace")
-    retained = rows[:1000]
+        if kind == "documents":
+            return current_documents(conn, facility, as_of, enabled=diagnostics.pg and not (survey or subject),
+                                     page=page, page_size=page_size)
+        worker = diagnostics.worker(conn, as_of, worker_mode)
+        return current_jobs(conn, facility, as_of, enabled=diagnostics.pg, survey=survey, subject=subject, worker_mode=worker_mode,
+                            worker_state=worker["state"], page=page, page_size=page_size)
+
+
+def read_trace_list(diagnostics, facility, *, hours, survey, subject, status, page, page_size, incident=None):
+    as_of = time.time()
+    since = as_of - min(hours * 3600, diagnostics.keep_days * 86400)
+    history = TraceHistory()
+    incidents = IncidentHistory() if incident else None
+    with diagnostics.store.connection() as conn:
+        _check_survey(conn, diagnostics, facility, survey)
+        for row in diagnostics.read_rows(conn, facility, since, as_of, survey=survey, subject=subject):
+            history.observe(row)
+            if incidents is not None:
+                incidents.observe(row)
+    matching_ids = {row["trace_id"] for code, row in incidents.records() if code == incident} if incidents else None
+    offset = (page - 1) * page_size
+    results, total = [], 0
+    for row in history.filtered(status):
+        if matching_ids is not None and row["trace_id"] not in matching_ids:
+            continue
+        if offset <= total < offset + page_size:
+            results.append(row)
+        total += 1
+    return {"traces": results, "total": total, "page": page, "page_size": page_size}
+
+
+def read_trace(diagnostics, facility, trace_id, *, survey=None, subject=None, hours=None, status="all", incident=None):
+    as_of = time.time()
+    since = as_of - min(hours * 3600 if hours is not None else math.inf, diagnostics.keep_days * 86400)
+    history = TraceHistory()
+    incidents = IncidentHistory()
+    retained = []
+    count = 0
+    with diagnostics.store.connection() as conn:
+        _check_survey(conn, diagnostics, facility, survey)
+        for row in diagnostics.read_rows(conn, facility, since, as_of, trace=trace_id, survey=survey, subject=subject):
+            history.observe(row)
+            incidents.observe(row)
+            count += 1
+            if len(retained) < 1000:
+                retained.append(row)
+        recorded = list(incidents.records())
+        if not next(history.filtered(status), None) or (incident and all(code != incident for code, _ in recorded)):
+            raise LookupError("Unknown trace")
+        if recorded:
+            # Use the same authenticated scope and historical window. This is
+            # evidence of later calls, never a mutation of the failed work.
+            after = min(row["started_at"] for _, row in recorded)
+            for row in diagnostics.read_rows(conn, facility, after, as_of, survey=survey, subject=subject,
+                                             name="provider.call", outcome="ok"):
+                incidents.observe_success(row)
     known_ids = {row["span_id"] for row in retained}
-    return {"spans": [_as_public(row) for row in reversed(retained)], "truncated": len(rows) > len(retained),
+    return {"spans": [public_span(row) for row in reversed(retained)], "truncated": count > len(retained),
+            "incidents": sorted((incidents.describe(code, row) for code, row in recorded), key=lambda item: -item["latest_at"]),
             "dropped_spans": sum(row["attributes"].get("dropped_spans", 0) for row in retained),
             "missing_parents": len({row["parent_id"] for row in retained if row["parent_id"] and row["parent_id"] not in known_ids})}

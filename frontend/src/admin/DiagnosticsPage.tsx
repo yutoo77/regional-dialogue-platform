@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Activity, ArrowLeft, ArrowRight, ChevronRight, CircleAlert, CircleCheck, RefreshCw } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, ChevronLeft, ChevronRight, CircleAlert, History, ListChecks, RefreshCw } from 'lucide-react';
 import { api, type Survey } from '../api';
+import { StaffToolButton } from './StaffToolButton';
+import { openOps, opsHref, readOpsScope, type OpsPanel, type OpsScope } from './opsNavigation';
 import './diagnostics.css';
 
 type Trace = { trace_id: string; span_id: string; parent_id: string | null; subject: string | null;
@@ -11,20 +13,27 @@ type Metric = { name: string; task: string | null; model: string | null; effort:
   queue_p95_ms: number | null; retried: number; token_usage_known: number; estimate_known: number; estimate_usd: number | null;
   input_tokens?: number | null; output_tokens?: number | null; cached_tokens?: number | null;
   reserved_usd?: number | null; reservation_known?: number };
-type Alert = { code: string; severity: 'warning' | 'error'; count: number; destination: 'knowledge' | 'review' | 'guide' | 'device'; trace_id?: string };
+type CurrentDocument = { source_id: string; revision_id: string; revision: number; version?: number; title: string; effective_to: string };
+type CurrentJob = { job_id: string; task: string; state: string; survey_id: string | null; conversation_id: string | null;
+  updated_at?: number | string; reason?: string | null };
+type Page<T> = { items: T[]; total: number; page: number; page_size: number; applicable?: boolean };
+type Current = { state: 'attention' | 'clear' | 'partial' | 'unknown'; expired_sources: Page<CurrentDocument>;
+  jobs: Page<CurrentJob> & { oldest_waiting_seconds?: number | null }; oldest_waiting_seconds?: number | null };
+type Incident = { code: string; count: number; trace_count?: number; latest_at: number; trace_id?: string; assessment: 'later_success' | 'unknown';
+  later_success_at?: number | null; task?: string | null; model?: string | null };
+type TracePage = Omit<Page<Trace>, 'items'> & { traces: Trace[] };
 type Usage = { requests: number; denied: number; token_usage_known: number; estimate_known: number; reservation_known: number;
   input_tokens: number | null; output_tokens: number | null; estimate_usd: number | null; reserved_usd: number | null };
-type Bucket = { start: number; count: number; errors: number; held: number };
 type Overview = { sample_size: number; truncated: boolean; retention_days: number; metrics: Metric[]; traces: Trace[];
   worker: { state: string; age_seconds: number | null; mode?: string };
   activity: { typed_replies: number; routed_to_guidance: number; guidance: number; searched_again: number };
   queue: { task: string; state: string; count: number; oldest_queued_seconds: number | null }[];
-  state?: 'attention' | 'observed' | 'unobserved'; alerts?: Alert[]; data_mode?: string; usage?: Usage; trend?: Bucket[];
+  current?: Current; history?: { incidents: Incident[] }; usage?: Usage;
   traces_truncated?: boolean;
   coverage?: { spans: number; unscoped_spans: number; dropped_spans: number; last_write_failure_at: number | null; retention_limited: boolean;
     data_modes?: { demo: number; llm: number; unknown: number } };
   scope?: { since: number; data_as_of: number; hours: number; facility_id: string; survey_id: string | null; subject: string | null } };
-type Detail = { spans: Trace[]; truncated: boolean; missing_parents?: number; dropped_spans?: number };
+type Detail = { spans: Trace[]; truncated: boolean; missing_parents?: number; dropped_spans?: number; incidents?: Omit<Incident, 'count' | 'trace_id'>[] };
 
 const states: Record<string, string> = { ok: '完了', held: '保留', fallback: '代替経路', error: '失敗', skipped: '対象外',
   queued: '待機中', running: '処理中', succeeded: '完了', failed: '失敗', recent: '応答あり', stale: '応答なし',
@@ -34,7 +43,8 @@ const names: Record<string, string> = { 'turn.reply': '来訪者への返答', '
   'worker.job': '会話後の整理',
   'turn.route': '対話経路の選択', 'turn.receive': '発言の保存', 'turn.save': '返答の保存',
   'conversation.close': '会話終了', 'embedding.query': '検索文のEmbedding', 'guidance': '施設案内', 'guidance.generate': '案内生成',
-  'extract.generate': '意見抽出', 'extract.verify': '原文・引用の検査', 'summary.generate': '要約生成', 'summary.verify': '要約の検査' };
+  'extract.generate': '意見抽出', 'extract.verify': '原文・引用の検査', 'summary.generate': '要約生成', 'summary.verify': '要約の検査',
+  'schema.setup': '収集設定', 'schema.propose': '収集項目の提案' };
 const tasks: Record<string, string> = { extract: '意見抽出', summary: '要約', schema: '収集設定', dialogue: '対話',
   guidance: '施設案内', topics: '話題の整理' };
 const attributeNames: Record<string, string> = { model: 'モデル', effort: '推論強度', task: '用途', prompt_version: 'プロンプト版',
@@ -47,16 +57,16 @@ const reasons: Record<string, string> = { no_evidence: '案内の根拠なし', 
   timeout: '時間切れ', rate_limit: '接続の混雑', connection_failed: '接続に失敗', connection_timed_out: '接続が時間切れ',
   provider_error: 'モデルのエラー', worker_failure: '会話後の整理に失敗', search_failed: '検索に失敗',
   output_validation: '出力の形式を確認できなかった' };
-const alerts: Record<string, string> = { documents_expired: '期限切れの案内資料',
-  worker_unconfirmed: '意見整理の応答を確認できません', generation_paused: '意見整理が停止しています',
-  jobs_waiting: '意見整理が滞留しています', jobs_failed: '意見整理に失敗しました',
-  model_unavailable: 'AIへの接続・処理に失敗しました', budget_exhausted: '利用上限でAI処理を停止しました',
-  search_unavailable: '案内資料の検索に失敗しました', processing_failed: '処理が完了しませんでした' };
-const destinations = {
-  knowledge: { path: '/admin/knowledge', label: '案内資料を見る' },
-  review: { path: '/admin/conversations', label: '会話一覧を見る' },
-  guide: { path: '/admin/guide', label: '案内役の設定を見る' },
-} as const;
+const incidents: Record<string, string> = { budget_exhausted: '利用上限', ledger_unavailable: '利用台帳を確認できない',
+  model_timeout: 'モデル応答の時間切れ', model_unavailable: 'モデルの接続障害', model_invalid_response: 'モデル出力の形式不一致',
+  search_unavailable: '資料検索の障害', processing_failed: '処理の失敗', model_unknown: 'モデル処理の障害', approval_denied: '利用承認なし' };
+const jobReasons: Record<string, string> = { queued_overdue: '待機が長引いています', lease_expired: '処理の期限切れ',
+  lease_unknown: '処理期限を確認できない', generation_paused: '意見整理が停止設定', worker_unconfirmed: '意見整理の応答を確認できない' };
+const historyReasons: Record<string, string> = { budget_denied: '利用上限で送信を止めました', ledger_unavailable: '利用台帳を確認できず、モデルに送信していません',
+  timeout: 'モデルの応答が時間切れになりました', connection_timed_out: 'モデルとの接続が時間切れになりました',
+  connection_failed: 'モデルに接続できませんでした', rate_limit: 'モデル接続先の回数制限に達しました',
+  provider_error: 'モデル接続先がエラーを返しました', output_validation: 'モデルの出力形式を確認できませんでした',
+  search_failed: '資料検索を完了できませんでした', search_unavailable: '資料検索を利用できませんでした' };
 const number = new Intl.NumberFormat('ja-JP', { maximumFractionDigits: 1 });
 const usdNumber = new Intl.NumberFormat('en-US', { maximumFractionDigits: 6 });
 const usd = (value?: number | null) => value == null ? '不明' : `${usdNumber.format(value)} USD`;
@@ -66,41 +76,6 @@ const counts = (values: Record<string, number>, labels = states) => Object.entri
 const labelFor = (trace: Trace) => names[trace.name] ?? trace.name;
 const statusFor = (trace: Trace) => states[trace.status ?? trace.outcome] ?? states[trace.outcome] ?? '未確認';
 const failed = (trace: Trace) => (trace.status ?? trace.outcome) === 'error';
-
-function Trend({ buckets }: { buckets: Bucket[] }) {
-  const [active, setActive] = useState(buckets.length - 1);
-  const selected = buckets[active];
-  const ceiling = Math.max(1, ...buckets.map(bucket => bucket.count));
-  const buttons = useRef<(HTMLButtonElement | null)[]>([]);
-  return <section className="ops-activity" aria-labelledby="ops-activity-title">
-    <div className="ops-section-head">
-      <h2 id="ops-activity-title">処理の推移</h2>
-      {selected && <span className="ops-chart-reading">
-        <time dateTime={new Date(selected.start * 1000).toISOString()}>{stamp(selected.start)}〜</time>
-        <strong>{selected.count > 0 ? `${number.format(selected.count)}件` : '記録なし'}</strong>
-        {selected.errors > 0 && <span className="ops-error-label">失敗 {number.format(selected.errors)}件</span>}
-        {selected.held > 0 && <span>保留 {number.format(selected.held)}件</span>}
-      </span>}
-    </div>
-    <div className="ops-chart" role="group" aria-label="時間帯ごとの処理数">
-      {buckets.map((bucket, index) => <button key={bucket.start} type="button" ref={element => { buttons.current[index] = element; }}
-        className="ops-chart-bin" aria-pressed={index === active} tabIndex={index === active ? 0 : -1}
-        aria-label={`${stamp(bucket.start)}から、${bucket.count > 0 ? `処理${bucket.count}件、失敗${bucket.errors}件、保留${bucket.held}件` : '記録なし'}`}
-        onFocus={() => setActive(index)} onMouseEnter={() => setActive(index)} onClick={() => setActive(index)}
-        onKeyDown={event => {
-          const next = event.key === 'ArrowLeft' ? index - 1 : event.key === 'ArrowRight' ? index + 1 :
-            event.key === 'Home' ? 0 : event.key === 'End' ? buckets.length - 1 : null;
-          if (next === null) return;
-          event.preventDefault(); buttons.current[Math.max(0, Math.min(next, buckets.length - 1))]?.focus();
-        }}>
-        <span className="ops-chart-bar" style={{ height: `max(2px, ${bucket.count / ceiling * 100}%)` }}>
-          {bucket.errors > 0 && <span className="ops-chart-errors" style={{ height: `${Math.min(bucket.errors, bucket.count) / Math.max(1, bucket.count) * 100}%` }} />}
-        </span>
-      </button>)}
-    </div>
-    <div className="ops-chart-axis" aria-hidden="true"><span>{stamp(buckets[0].start)}</span><span>{stamp(buckets.at(-1)!.start)}</span></div>
-  </section>;
-}
 
 function UsageDetails({ usage }: { usage: Usage }) {
   return <details className="ops-usage">
@@ -133,8 +108,7 @@ function Metrics({ overview }: { overview: Overview }) {
           <th scope="row">{names[row.name] ?? row.name}<small>{[row.task && (tasks[row.task] ?? row.task), row.model, row.effort, row.prompt_version].filter(Boolean).join(' · ')}</small></th>
           <td>{number.format(row.count)}件<small>{counts(row.outcomes)}</small>{row.retried > 0 && <small>複数試行 {row.retried}件</small>}</td>
           <td>{duration(row.p50_ms)} / {duration(row.p95_ms)}{row.queue_p95_ms != null && <small>待機の95パーセンタイル {duration(row.queue_p95_ms)}</small>}</td>
-          <td>{counts(row.reasons, reasons)}{row.name === 'provider.call' && <small>推定 {usd(row.estimate_usd)} · 予約 {usd(row.reserved_usd)}</small>}
-          </td>
+          <td>{counts(row.reasons, reasons)}{row.name === 'provider.call' && <small>推定 {usd(row.estimate_usd)} · 予約 {usd(row.reserved_usd)}</small>}</td>
         </tr>)}</tbody>
       </table>
     </div>}
@@ -166,140 +140,238 @@ function TraceDetail({ detail, traceId, onSubject }: { detail: Detail; traceId: 
   </>;
 }
 
+
+function useOpsRequest<T>(path: string, revision: number) {
+  const [result, setResult] = useState<{ path: string; revision: number; data?: T; failed?: boolean }>();
+  useEffect(() => {
+    if (!path) return;
+    const request = new AbortController();
+    void api<T>(path, 'GET', undefined, request.signal).then(data => {
+      if (!request.signal.aborted) setResult({ path, revision, data });
+    }).catch(() => {
+      if (!request.signal.aborted) setResult({ path, revision, failed: true });
+    });
+    return () => request.abort();
+  }, [path, revision]);
+  return result?.path === path && result.revision === revision ? result : undefined;
+}
+
+const panels = [
+  { id: 'documents', label: '案内資料', icon: BookOpen },
+  { id: 'jobs', label: '意見整理', icon: ListChecks },
+  { id: 'history', label: '処理履歴', icon: History },
+] as const;
+
+const waitLabel = (seconds?: number | null) => seconds == null ? '' : seconds >= 3600 ? `${Math.floor(seconds / 3600)}時間` : seconds >= 60 ? `${Math.floor(seconds / 60)}分` : `${Math.floor(seconds)}秒`;
+
+function Pager({ page, pageSize, total, onPage }: { page: number; pageSize: number; total: number; onPage: (page: number) => void }) {
+  const last = Math.max(1, Math.ceil(total / pageSize));
+  if (last === 1 && page <= 1) return null;
+  return <nav className="ops-pager" aria-label="ページ移動">
+    <StaffToolButton label="前のページ" icon={ChevronLeft} disabled={page <= 1} onClick={() => onPage(Math.min(last, page - 1))} />
+    <span>{page} / {last}</span>
+    <StaffToolButton label="次のページ" icon={ChevronRight} disabled={page >= last} onClick={() => onPage(page + 1)} />
+  </nav>;
+}
+
+function targetHref(path: string, scope: OpsScope, fields: Record<string, string>) {
+  const query = new URLSearchParams({ ...(scope.survey ? { survey_id: scope.survey } : {}), ...fields, return_to: opsHref(scope) });
+  return `${path}?${query}`;
+}
+
+function DocumentList({ page, scope, onPage }: { page: Page<CurrentDocument>; scope: OpsScope; onPage: (page: number) => void }) {
+  if (page.applicable === false) return <p className="ops-note">案内資料は施設全体で確認できます。</p>;
+  return <>
+    {page.items.length ? <ul className="ops-data-list">{page.items.map(item => <li key={item.source_id}>
+      <a className="ops-row" href={targetHref('/admin/knowledge', scope, { source_id: item.source_id, revision_id: item.revision_id, freshness: 'expired' })}>
+        <span><strong>{item.title}</strong><small>{item.version != null ? `第${item.version}版 · ` : ''}{item.effective_to}まで</small></span><ChevronRight size={17} aria-hidden="true" />
+      </a>
+    </li>)}</ul> : <p className="ops-note">{page.total ? 'このページに資料はありません。' : '現在、期限切れの案内資料はありません。'}</p>}
+    {page.total > 1 && <a className="text-button ops-target-link" href={targetHref('/admin/knowledge', scope, { freshness: 'expired' })}>期限切れの資料だけを見る<ChevronRight size={16} aria-hidden="true" /></a>}
+    <Pager page={page.page} pageSize={page.page_size} total={page.total} onPage={onPage} />
+  </>;
+}
+
+function JobList({ page, scope, onPage }: { page: Page<CurrentJob>; scope: OpsScope; onPage: (page: number) => void }) {
+  return <>
+    {page.items.length ? <ul className="ops-data-list">{page.items.map(item => {
+      const label = tasks[item.task] ?? '意見整理';
+      const content = <span><strong>{label}</strong><small>{states[item.state] ?? '未確認'}{item.reason && jobReasons[item.reason] && ` · ${jobReasons[item.reason]}`}</small></span>;
+      return <li key={item.job_id}>{item.survey_id && item.conversation_id ? <a className="ops-row"
+        href={targetHref('/admin/conversations', scope, { survey_id: item.survey_id, conversation_id: item.conversation_id, ops_job: item.job_id })}>
+        {content}<ChevronRight size={17} aria-hidden="true" />
+      </a> : <div className="ops-row">{content}</div>}</li>;
+    })}</ul> : <p className="ops-note">{page.total ? 'このページに処理はありません。' : '現在、確認が必要な意見整理はありません。'}</p>}
+    <Pager page={page.page} pageSize={page.page_size} total={page.total} onPage={onPage} />
+  </>;
+}
+
 export default function DiagnosticsPage({ surveys }: { surveys: Pick<Survey, 'id' | 'title'>[] }) {
-  const [hours, setHours] = useState(24);
-  const [survey, setSurvey] = useState('');
+  const [scope, setScope] = useState(() => readOpsScope(new URLSearchParams(location.search)));
   const [revision, setRevision] = useState(0);
-  const [subject, setSubject] = useState<string>();
-  const [selected, setSelected] = useState<string>();
-  const [overview, setOverview] = useState<Overview>();
-  const [detail, setDetail] = useState<Detail>();
-  const [error, setError] = useState('');
-  const [detailError, setDetailError] = useState('');
-  const [problems, setProblems] = useState(false);
-  const [technicalOpen, setTechnicalOpen] = useState(false);
-  const [runtimeNotice, setRuntimeNotice] = useState<string>();
-  const [mode, setMode] = useState<'traces' | 'metrics'>('traces');
-  const detailsHeading = useRef<HTMLHeadingElement>(null);
-  const traceButton = useRef<HTMLButtonElement>(null);
+  const [compact, setCompact] = useState(() => window.matchMedia('(max-width: 900px)').matches);
+  const [autoPanel, setAutoPanel] = useState(true);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const rows = useRef<Partial<Record<OpsPanel, HTMLElement | null>>>({});
+  const previous = useRef<OpsScope | null>(null);
+  const historyOpener = useRef('');
 
   useEffect(() => {
-    const request = new AbortController();
-    setError('');
-    setOverview(undefined);
-    const query = new URLSearchParams({ hours: String(hours) });
-    if (subject) query.set('subject', subject);
-    if (survey) query.set('survey_id', survey);
-    void api<Overview>(`/ops?${query}`, 'GET', undefined, request.signal)
-      .then(next => { if (!request.signal.aborted) setOverview(next); })
-      .catch(reason => { if (!request.signal.aborted) setError(reason.message); });
-    return () => request.abort();
-  }, [hours, subject, survey, revision]);
+    const media = window.matchMedia('(max-width: 900px)');
+    const resize = () => setCompact(media.matches);
+    media.addEventListener('change', resize);
+    return () => media.removeEventListener('change', resize);
+  }, []);
 
   useEffect(() => {
-    const request = new AbortController();
-    setDetail(undefined);
-    setDetailError('');
-    if (selected) {
-      const query = new URLSearchParams();
-      if (subject) query.set('subject', subject);
-      if (survey) query.set('survey_id', survey);
-      const path = `/ops/traces/${encodeURIComponent(selected)}${query.size ? `?${query}` : ''}`;
-      void api<Detail>(path, 'GET', undefined, request.signal)
-        .then(next => { if (!request.signal.aborted) setDetail(next); })
-        .catch(() => { if (!request.signal.aborted) setDetailError('選択した処理記録を読み込めませんでした。'); });
-    }
-    return () => request.abort();
-  }, [selected, survey, subject, revision]);
+    const sync = () => setScope(readOpsScope(new URLSearchParams(location.search)));
+    window.addEventListener('popstate', sync);
+    window.addEventListener('rdp:navigate', sync);
+    return () => { window.removeEventListener('popstate', sync); window.removeEventListener('rdp:navigate', sync); };
+  }, []);
+  useEffect(() => {
+    const before = previous.current;
+    previous.current = scope;
+    if (scope.view && (scope.view !== before?.view || scope.trace !== before?.trace)) {
+      const opener = before?.trace && !scope.trace ? document.getElementById(historyOpener.current) : null;
+      if (opener) opener.focus();
+      else {
+        heading.current?.focus({ preventScroll: true });
+        if (window.matchMedia('(max-width: 900px)').matches) heading.current?.scrollIntoView({ block: 'start' });
+      }
+    } else if (!scope.view && before?.view) rows.current[before.view]?.focus();
+  }, [scope]);
 
-  function openTrace(traceId?: string, notice?: string) {
-    setTechnicalOpen(true);
-    setMode('traces');
-    setSelected(traceId);
-    setRuntimeNotice(notice);
-    requestAnimationFrame(() => (traceId ? detailsHeading : traceButton).current?.focus());
-  }
-
-  const attention = (overview?.alerts?.length ?? 0) > 0 || overview?.state === 'attention';
-  const unobserved = overview?.state === 'unobserved' || overview?.sample_size === 0;
-  const StatusIcon = attention ? CircleAlert : unobserved ? Activity : CircleCheck;
-  const title = attention ? '対応が必要な項目があります' : unobserved ? 'この期間の処理記録はありません' : '確認した範囲に要対応の項目はありません';
-  const traceRows = overview?.traces.filter(row => !problems || failed(row)) ?? [];
-  function action(alert: Alert) {
-    if (alert.destination === 'device') {
-      const notice = alert.code === 'budget_exhausted' ? '利用上限は運用担当者に確認してください。' : 'モデルの接続設定は運用担当者に確認してください。';
-      return <button type="button" className="text-button" onClick={() => openTrace(alert.trace_id, notice)}>処理履歴を見る <ArrowRight size={15} aria-hidden="true" /></button>;
-    }
-    const target = destinations[alert.destination];
-    if (!target) return <button type="button" className="text-button" onClick={() => openTrace(alert.trace_id)}>処理履歴を見る <ArrowRight size={15} aria-hidden="true" /></button>;
-    return <a className="text-button" href={survey ? `${target.path}?survey_id=${encodeURIComponent(survey)}` : target.path}>{target.label}<ArrowRight size={15} aria-hidden="true" /></a>;
-  }
+  const change = (next: Partial<OpsScope>) => openOps(scope, next);
+  const currentParams = new URLSearchParams();
+  if (scope.survey) currentParams.set('survey_id', scope.survey);
+  const historyParams = new URLSearchParams(currentParams);
+  historyParams.set('hours', String(scope.hours));
+  if (scope.subject) historyParams.set('subject', scope.subject);
+  const current = useOpsRequest<Overview>(`/ops?${new URLSearchParams({ hours: '24', ...Object.fromEntries(currentParams) })}`, revision);
+  const useDefaultHistory = scope.hours === 24 && !scope.subject;
+  const historic = useOpsRequest<Overview>(scope.view === 'history' && !useDefaultHistory ? `/ops?${historyParams}` : '', revision);
+  const historyOverview = (useDefaultHistory ? current : historic)?.data;
+  const data = current?.data?.current;
+  const docCount = data?.expired_sources.applicable === false ? undefined : data?.expired_sources.total;
+  const jobCount = data?.jobs.total;
+  const view = scope.view || (compact || !autoPanel ? '' : docCount ? 'documents' : jobCount ? 'jobs' : '');
+  const visibleScope: OpsScope = { ...scope, view };
+  const closePanel = () => {
+    setAutoPanel(false);
+    change({ view: '', page: 1 });
+    if (!scope.view && view) requestAnimationFrame(() => rows.current[view]?.focus());
+  };
+  const paging = { page: String(scope.page), page_size: '15' };
+  const documentPath = view === 'documents' ? `/ops/current/documents?${new URLSearchParams({ ...Object.fromEntries(currentParams), ...paging })}` : '';
+  const jobPath = view === 'jobs' ? `/ops/current/jobs?${new URLSearchParams({ ...Object.fromEntries(currentParams), ...paging })}` : '';
+  const traceParams = new URLSearchParams(historyParams);
+  traceParams.set('status', scope.status);
+  if (scope.incident) traceParams.set('incident', scope.incident);
+  const tracesPath = scope.view === 'history' && !scope.trace ? `/ops/traces?${new URLSearchParams({ ...Object.fromEntries(traceParams), ...paging })}` : '';
+  const documents = useOpsRequest<Page<CurrentDocument>>(documentPath, revision);
+  const jobs = useOpsRequest<Page<CurrentJob>>(jobPath, revision);
+  const traces = useOpsRequest<TracePage>(tracesPath, revision);
+  const detail = useOpsRequest<Detail>(scope.trace ? `/ops/traces/${encodeURIComponent(scope.trace)}?${traceParams}` : '', revision);
+  const wait = waitLabel(data?.jobs.oldest_waiting_seconds ?? data?.oldest_waiting_seconds);
+  const summaryState = current?.failed || data?.state === 'unknown' ? '現在の状況を確認できません' :
+    data?.state === 'partial' ? '状況の一部を確認できません' : data?.state === 'clear' ? '確認が必要な項目はありません' : '';
+  const chooseTrace = (id: string, opener?: HTMLButtonElement) => {
+    historyOpener.current = opener?.id ?? '';
+    change({ trace: id });
+  };
+  const loading = (failed?: boolean, text = '取得中') => <p className={failed ? 'ops-error-label' : 'ops-note'} role={failed ? 'alert' : 'status'}>
+    {failed ? '記録を読み込めませんでした。' : text}
+  </p>;
+  const timelineReasons = detail?.data?.spans.map(span => typeof span.attributes.reason === 'string' ? historyReasons[span.attributes.reason] : undefined).filter(Boolean) ?? [];
+  const detailIncidents = detail?.data?.incidents ?? [];
+  const showIncidentNames = !timelineReasons.length || new Set(detailIncidents.map(item => item.code)).size > 1;
+  const currentSection = panels.find(panel => panel.id === view);
 
   return <div className="ops-page">
-    <div className="ops-filters">
-      <label>期間 <select value={hours} onChange={event => { setSelected(undefined); setRuntimeNotice(undefined); setHours(Number(event.target.value)); }}>
-        <option value={1}>直近1時間</option><option value={24}>直近24時間</option><option value={168}>直近7日間</option>
-      </select></label>
-      <label>調査 <select value={survey} onChange={event => { setSelected(undefined); setRuntimeNotice(undefined); setSubject(undefined); setSurvey(event.target.value); }}>
+    <div className="ops-toolbar">
+      <label>調査 <select value={scope.survey} onChange={event => change({ survey: event.target.value, subject: '', trace: '', page: 1 })}>
         <option value="">施設全体</option>{surveys.map(item => <option value={item.id} key={item.id}>{item.title}</option>)}
       </select></label>
-      <button type="button" className="text-button ops-refresh" onClick={() => setRevision(value => value + 1)}><RefreshCw size={16} aria-hidden="true" />更新</button>
+      <StaffToolButton label="運用状況を更新" icon={RefreshCw} onClick={() => setRevision(value => value + 1)} />
     </div>
-    {subject && <div className="ops-conversation-filter">同じ会話の処理を表示中 <button type="button" className="text-button" onClick={() => setSubject(undefined)}>絞り込みを解除</button></div>}
-    {error && <p role="alert" className="ops-error-label">{error}</p>}
-    {!overview && !error && <p role="status" className="ops-note">運用記録を取得しています</p>}
-    {overview && <>
-      <section className="ops-overview" aria-labelledby="ops-status-title" data-state={attention ? 'attention' : unobserved ? 'unobserved' : 'observed'}>
-        <div className="ops-status"><StatusIcon size={23} aria-hidden="true" /><div>
-          <h2 id="ops-status-title">{title}</h2>
-          <p>{survey ? '選択した調査' : '施設全体'}{overview.data_mode === 'demo' && ' · 現在: 模擬モード'}</p>
-          {overview.coverage?.last_write_failure_at != null && <p>一部の運用記録を保存できませんでした。</p>}
-        </div></div>
-        {overview.alerts?.length ? <ul className="ops-alerts">{overview.alerts.map((alert, index) => <li key={`${alert.code}/${index}`}>
-          <CircleAlert size={17} aria-hidden="true" className={alert.severity === 'error' ? 'ops-error-label' : 'ops-warning-label'} />
-          <span>{alerts[alert.code] ?? '運用記録の確認が必要です'}{alert.count > 0 && <small>{number.format(alert.count)}件</small>}</span>
-          {action(alert)}
-        </li>)}</ul> : null}
-      </section>
-      {overview.trend?.some(bucket => bucket.count > 0) && <Trend key={`${hours}/${survey}/${subject ?? ''}`} buckets={overview.trend} />}
-      {overview.usage && <UsageDetails usage={overview.usage} />}
-      <details className="ops-technical" open={technicalOpen} onToggle={event => setTechnicalOpen(event.currentTarget.open)}>
-        <summary><span className="ops-summary-icon"><ChevronRight size={17} aria-hidden="true" />診断の詳細</span></summary>
-        <section className="ops-technical-content" aria-label="診断の詳細">
-          <div className="ops-tab-buttons" aria-label="診断の表示切替" role="group">
-            <button ref={traceButton} type="button" aria-pressed={mode === 'traces'} onClick={() => { setSelected(undefined); setRuntimeNotice(undefined); setMode('traces'); }}>処理履歴</button>
-            <button type="button" aria-pressed={mode === 'metrics'} onClick={() => { setRuntimeNotice(undefined); setMode('metrics'); }}>工程別集計</button>
+    <div className={`ops-layout${view ? ' has-detail' : ''}`}>
+      <div className="ops-list">
+        {summaryState ? <p className="ops-note" role={current?.failed ? 'alert' : undefined}>{summaryState}</p> : !current && loading(false, '現在の状況を取得中')}
+        <ul className="ops-work-rows" aria-label="運用項目">
+          {panels.map(({ id, label, icon: Icon }) => {
+            const count = id === 'documents' ? docCount : id === 'jobs' ? jobCount : undefined;
+            const description = id === 'documents' ? count ? '有効期限切れ' : count === 0 && data?.state !== 'unknown' && data?.state !== 'partial' ? '確認が必要な資料なし' : '' :
+              id === 'jobs' ? count ? wait ? `待機中 · 最長${wait}` : '確認が必要な処理' : count === 0 && data?.state !== 'unknown' && data?.state !== 'partial' ? '確認が必要な処理なし' : '' : '';
+            const document = id === 'documents' && docCount === 1 ? data?.expired_sources.items[0] : undefined;
+            const summary = <>
+              <Icon size={19} aria-hidden="true" /><span><strong>{label}</strong>{description && <small>{description}</small>}</span>
+              {!!count && <span className="ops-count">{number.format(count)}件{id === 'jobs' && 'の処理'}</span>}<ChevronRight size={17} aria-hidden="true" />
+            </>;
+            return <li key={id}>{document ? <a className="ops-row" ref={link => { rows.current[id] = link; }} aria-current={view === id ? 'true' : undefined}
+              href={targetHref('/admin/knowledge', { ...scope, view: 'documents', page: 1, trace: '' },
+                { source_id: document.source_id, revision_id: document.revision_id, freshness: 'expired' })}>{summary}</a> :
+              <button type="button" className="ops-row" ref={button => { rows.current[id] = button; }} aria-pressed={view === id}
+                aria-controls={view === id ? 'ops-section' : undefined} onClick={() => change({ view: id, page: 1, trace: '' })}>{summary}</button>}
+            </li>;
+          })}
+        </ul>
+      </div>
+      {currentSection && <section className="ops-section" id="ops-section" aria-label={currentSection.label} onKeyDown={event => {
+        if (event.key !== 'Escape' || event.defaultPrevented) return;
+        event.preventDefault(); if (scope.trace) change({ trace: '' }); else closePanel();
+      }}>
+        <div className="ops-section-heading">
+          <h2 ref={heading} tabIndex={-1}>{scope.trace ? '個別処理' : currentSection.label}</h2>
+          <StaffToolButton label={scope.trace ? '処理履歴へ戻る' : '一覧へ戻る'} icon={ArrowLeft} onClick={() => { if (scope.trace) change({ trace: '' }); else closePanel(); }} />
+        </div>
+        {view === 'documents' && (documents?.data ? <DocumentList page={documents.data} scope={visibleScope} onPage={page => change({ view, page })} /> : loading(documents?.failed))}
+        {view === 'jobs' && (jobs?.data ? <JobList page={jobs.data} scope={visibleScope} onPage={page => change({ view, page })} /> : loading(jobs?.failed))}
+        {scope.view === 'history' && <>
+          <div className="ops-history-filters">
+            <label>期間 <select value={scope.hours} onChange={event => change({ hours: Number(event.target.value), trace: '', page: 1 })}>
+              <option value={1}>直近1時間</option><option value={24}>直近24時間</option><option value={168}>直近7日間</option>
+            </select></label>
+            <label>結果 <select value={scope.status} onChange={event => change({ status: event.target.value as OpsScope['status'], incident: '', trace: '', page: 1 })}>
+              <option value="all">すべて</option><option value="failed">失敗</option><option value="held">保留</option>
+            </select></label>
           </div>
-          {runtimeNotice && <p className="ops-note">{runtimeNotice}</p>}
-          {mode === 'metrics' ? <>
-            <Metrics overview={overview} />
-            <details className="ops-worker"><summary>集計の見方</summary>
-              <p>95パーセンタイルは、処理の95%が収まる時間です。並行する工程の時間は重複します。</p>
-            </details>
-            <details className="ops-worker"><summary>意見整理の稼働と待機件数</summary>
-              <p>運用環境全体の応答 {overview.worker.mode === 'disabled' ? '停止設定' : states[overview.worker.state] ?? '未確認'}{overview.worker.age_seconds != null && ` · 最終応答 ${number.format(overview.worker.age_seconds)}秒前`}</p>
-              <p className="ops-note">現在のジョブ · {survey ? '選択した調査' : '施設全体'}</p>
-              {overview.queue.length === 0 ? <p className="ops-note">現在の待機・処理記録はありません。</p> : <ul>{overview.queue.map(row => <li key={`${row.task}/${row.state}`}>
-                {tasks[row.task] ?? row.task} · {states[row.state] ?? row.state} {number.format(row.count)}件
-                {row.oldest_queued_seconds != null && ` · 最長 ${number.format(row.oldest_queued_seconds)}秒`}</li>)}</ul>}
-            </details>
-          </> : selected ? <div className="ops-inspection">
-            <button type="button" className="text-button" onClick={() => { setSelected(undefined); setRuntimeNotice(undefined); requestAnimationFrame(() => traceButton.current?.focus()); }}><ArrowLeft size={15} aria-hidden="true" />処理履歴へ戻る</button>
-            <h3 ref={detailsHeading} tabIndex={-1}>個別処理の内訳</h3>
-            {detailError && <p role="alert" className="ops-error-label">{detailError}</p>}
-            {!detail && !detailError && <p role="status" className="ops-note">処理記録を取得しています</p>}
-            {detail && <TraceDetail detail={detail} traceId={selected} onSubject={value => { setSelected(undefined); setRuntimeNotice(undefined); setSubject(value); }} />}
-          </div> : <>
-            <div className="ops-trace-toolbar"><label><input type="checkbox" checked={problems} onChange={event => setProblems(event.target.checked)} />失敗した処理だけ</label>
-              {overview.traces_truncated && <span className="ops-note">最近の記録のみ</span>}</div>
-            {traceRows.length === 0 ? <p className="ops-note">この範囲の処理記録はありません。</p> : <ul className="ops-traces">{traceRows.map(trace =>
-              <li key={trace.trace_id}><button type="button" onClick={() => openTrace(trace.trace_id)}>
-                <span><strong>{labelFor(trace)}</strong><time dateTime={new Date(trace.started_at * 1000).toISOString()}>{stamp(trace.started_at)}</time></span>
-                <span className={failed(trace) ? 'ops-error-label' : ''}>{statusFor(trace)}</span><span>{duration(trace.duration_ms)}</span><ChevronRight size={17} aria-hidden="true" />
-              </button></li>)}</ul>}
+          {scope.incident && <div className="ops-subject"><span>{incidents[scope.incident] ?? '処理の記録'}</span><button type="button" className="text-button" aria-label="障害の絞り込みを解除" onClick={() => change({ incident: '', page: 1, trace: '' })}>解除</button></div>}
+          {scope.subject && <div className="ops-subject"><span>同じ会話を表示中</span><button type="button" className="text-button" aria-label="会話の絞り込みを解除" onClick={() => change({ subject: '', page: 1, trace: '' })}>解除</button></div>}
+          {scope.trace ? <>
+            {detail?.data ? <>
+              {timelineReasons.length > 0 && <ul className="ops-notices">{[...new Set(timelineReasons)].map(reason => <li key={reason}><CircleAlert size={16} aria-hidden="true" />{reason}</li>)}</ul>}
+              {detailIncidents.length > 0 ? <ul className="ops-notices">{detailIncidents.map((item, index) => <li key={`${item.code}/${index}`}>
+                {showIncidentNames && `${incidents[item.code] ?? '処理の記録'} · `}{item.assessment === 'later_success' ?
+                  `同じ設定の後続処理で成功${item.later_success_at ? `（${stamp(item.later_success_at)}）` : ''}。元の会話の結果は別途確認してください。` :
+                  'その後の状況は未確認です。'}</li>)}</ul> : detail.data.spans.some(failed) && <p className="ops-note">その後の状況は未確認です。</p>}
+              <details className="ops-trace-technical"><summary>記録の詳細</summary><TraceDetail detail={detail.data} traceId={scope.trace} onSubject={subject => change({ subject, page: 1, trace: '' })}/></details>
+            </> : loading(detail?.failed)}
+          </> : <>
+            {scope.status !== 'held' && !scope.incident && !!historyOverview?.history?.incidents.length && <ul className="ops-notices ops-history-incidents">{historyOverview.history.incidents.map(item => {
+              const multiple = (item.trace_count ?? item.count) > 1;
+              const description = multiple ? `${number.format(item.count)}件 · 該当する処理を見る` :
+                `${number.format(item.count)}件 · ${item.assessment === 'later_success' ? '後続の成功記録あり' : 'その後は未確認'}`;
+              return <li key={item.code}>{item.trace_id ? <button id={`ops-incident-${item.code}`} type="button" className="ops-row" onClick={event => {
+                if (multiple) change({ incident: item.code, status: 'failed', page: 1 });
+                else chooseTrace(item.trace_id!, event.currentTarget);
+              }}><span><strong>{incidents[item.code] ?? '処理の記録'}</strong><small>{description}</small></span><ChevronRight size={17} aria-hidden="true" />
+              </button> : <p>{incidents[item.code] ?? '処理の記録'} {number.format(item.count)}件</p>}</li>;
+            })}</ul>}
+            {!traces?.data ? loading(traces?.failed) : <>
+              {traces.data.traces.length ? <ul className="ops-data-list">{traces.data.traces.map(trace => <li key={trace.trace_id}>
+                <button id={`ops-trace-${trace.trace_id}`} type="button" className="ops-row" onClick={event => chooseTrace(trace.trace_id, event.currentTarget)}>
+                  <span><strong>{names[trace.name] ?? '処理の記録'}</strong><small>{stamp(trace.started_at)}</small></span><span className={statusFor(trace) === '失敗' ? 'ops-error-label' : 'ops-note'}>{statusFor(trace)}</span><ChevronRight size={17} aria-hidden="true" />
+                </button></li>)}</ul> : <p className="ops-note">この範囲の処理記録はありません。</p>}
+              <Pager page={traces.data.page} pageSize={traces.data.page_size} total={traces.data.total} onPage={page => change({ page })} />
+            </>}
+            {historyOverview && <details className="ops-trace-technical"><summary>集計と利用状況</summary>
+              {historyOverview.usage && <UsageDetails usage={historyOverview.usage} />}
+              <Metrics overview={historyOverview} />
+            </details>}
           </>}
-        </section>
-      </details>
-    </>}
+        </>}
+      </section>}
+    </div>
   </div>;
 }

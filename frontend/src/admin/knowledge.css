@@ -115,6 +115,7 @@
 .knowledge-editor-heading .knowledge-mobile-back {
   display: none;
 }
+.knowledge-page .ops-return-link { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; margin-block-end: 7px; text-decoration: none; }
 .knowledge-page .knowledge-inventory-filters select {
   field-sizing: content;
   width: auto;

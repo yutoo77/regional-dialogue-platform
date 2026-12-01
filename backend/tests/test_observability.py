@@ -7,7 +7,7 @@ import pytest
 
 from backend.app.fixtures import DEMO_SCHEMA
 from backend.app.main import create_app
-from backend.app.ops_overview import read_overview, read_trace
+from backend.app.ops_overview import read_overview, read_trace, read_trace_list
 from backend.app.pg_store import PostgresStore
 from backend.app.providers import LLMProvider, ProviderError
 from backend.app.store import Store
@@ -56,7 +56,10 @@ def test_provider_faults_and_cost_are_linked_without_content(tmp_path, monkeypat
     assert overview["usage"]["requests"] == 4 and overview["usage"]["denied"] == 1
     assert overview["usage"]["token_usage_known"] == 3 and overview["usage"]["estimate_known"] == 3
     assert overview["usage"]["billed_usd"] is None
-    assert [alert["code"] for alert in overview["alerts"]] == ["budget_exhausted"]
+    assert overview["alerts"] == [] and overview["current"]["state"] == "clear"
+    assert {item["code"] for item in overview["history"]["incidents"]} == {
+        "budget_exhausted", "model_timeout", "model_unavailable", "model_invalid_response",
+    }
     assert not any(secret in json.dumps(rows) for secret in (
         "private exception", "private synthetic prompt", '"choices":', '"purpose":', "private-synthetic-key"))
 
@@ -112,15 +115,93 @@ def test_overview_aggregates_all_retained_spans_without_double_counting_duration
     assert result["traces"][0]["status"] == "held"
 
 
-def test_terminal_failure_remains_actionable_without_claiming_a_model_cause(tmp_path):
+def test_terminal_failure_remains_in_history_without_claiming_a_current_model_issue(tmp_path):
     ops = Diagnostics(Store(tmp_path / "ops.sqlite3"), data_mode="llm")
     with span("turn.request", sink=ops, facility="fiction", subject="visitor") as trace:
+        with span("guidance") as child:
+            child.mark("error", reason="invalid_answer")
         trace.mark("error", reason="response_failed")
     result = read_overview(ops, "fiction", hours=1, survey=None, subject=None, data_mode="demo", worker_mode="external")
-    assert result["state"] == "attention"
-    assert result["coverage"]["data_modes"]["llm"] == 1 and result["data_mode"] == "demo"
-    assert result["alerts"] == [{"code": "processing_failed", "severity": "error", "destination": "review", "count": 1,
-                                    "trace_id": result["traces"][0]["trace_id"]}]
+    assert result["alerts"] == [] and result["current"]["state"] == "clear"
+    assert result["coverage"]["data_modes"]["llm"] == 2 and result["data_mode"] == "demo"
+    incident, = result["history"]["incidents"]
+    assert incident["code"] == "processing_failed" and incident["assessment"] == "unknown"
+    assert incident["count"] == incident["trace_count"] == 1
+    assert incident["trace_id"] == result["traces"][0]["trace_id"]
+
+
+def test_history_filters_before_pagination_and_recovery_requires_later_same_path(tmp_path):
+    ops = Diagnostics(Store(tmp_path / "ops.sqlite3"))
+    now = time.time()
+
+    def record(key, age, name, outcome, *, facility="fiction", survey="main", parent=None, trace=None, **attrs):
+        return (facility, trace or f"{key:032x}", f"{key:032x}", parent, None, name, now - age,
+                1, outcome, json.dumps(attrs), survey)
+
+    route = {"task": "dialogue", "model": "gpt-6.1-sol", "effort": "low", "prompt_version": "character-v1", "data_mode": "llm"}
+    failures = [
+        record(1, 4500, "provider.call", "error", parent=f"{14:032x}", reason="timeout", **route),
+        record(2, 4400, "provider.denied", "error", reason="ledger_unavailable", **route),
+        record(3, 4300, "provider.call", "error", reason="output_validation", **{**route, "task": "extract"}),
+        record(4, 4200, "provider.call", "error", reason="connection_or_validation", **route),
+        record(5, 4100, "provider.denied", "error", reason="budget_denied", **route),
+    ]
+    other_successes = [
+        record(6, 200, "provider.call", "ok", survey="other", **route),
+        record(7, 220, "provider.call", "ok", facility="other", **route),
+        record(8, 230, "provider.call", "ok", **{**route, "model": "different"}),
+        record(9, 4600, "provider.call", "ok", **route),
+    ]
+    many_newer = [record(100 + index, 150 - index, "turn.request", "ok") for index in range(90)]
+    ops.write([*failures, *other_successes, *many_newer,
+               record(14, 4502, "turn.request", "error", trace=f"{1:032x}", reason="response_failed"),
+               record(15, 4501, "provider.call", "error", trace=f"{1:032x}", parent=f"{14:032x}", reason="timeout", **route),
+               record(11, 200, "guidance", "held", reason="no_evidence"),
+               record(10, 300, "worker.job", "error", reason="worker_failure", job_ref=subject_id("job-one"))])
+
+    def overview():
+        return read_overview(ops, "fiction", hours=24, survey=None, subject=None, data_mode="llm", worker_mode="external")
+
+    initial = overview()
+    assert initial["alerts"] == [] and initial["current"]["state"] == "clear"
+    assert all(item["assessment"] == "unknown" for item in initial["history"]["incidents"])
+    assert len(initial["traces"]) == 80 and not any(item["has_failure"] for item in initial["traces"])
+    args = {"hours": 24, "survey": None, "subject": None, "status": "failed", "page_size": 2}
+    old_failures = read_trace_list(ops, "fiction", page=3, **args)
+    assert old_failures["total"] == 6 and len(old_failures["traces"]) == 2
+    old = old_failures["traces"][-1]["trace_id"]
+    assert old == f"{1:032x}"
+    matching = read_trace_list(ops, "fiction", page=1, incident="model_timeout", **args)
+    assert matching["total"] == 1 and matching["traces"][0]["trace_id"] == old
+    detail = read_trace(ops, "fiction", old, hours=24, status="failed", incident="model_timeout")
+    assert {item["code"] for item in detail["incidents"]} == {"model_timeout"}
+    assert len(detail["incidents"]) == 2
+    with pytest.raises(LookupError):
+        read_trace(ops, "fiction", old, hours=1, status="failed")
+    with pytest.raises(LookupError):
+        read_trace(ops, "fiction", old, hours=24, status="held")
+    with pytest.raises(LookupError):
+        read_trace(ops, "fiction", old, hours=24, incident="ledger_unavailable")
+
+    ops.write([record(12, 10, "provider.call", "ok", **route),
+               record(13, 8, "worker.job", "ok", job_ref=subject_id("job-two"))])
+    incidents = {item["code"]: item for item in overview()["history"]["incidents"]}
+    assert set(incidents) == {"budget_exhausted", "ledger_unavailable", "model_timeout", "model_invalid_response", "model_unknown", "processing_failed"}
+    assert incidents["model_timeout"]["assessment"] == "later_success"
+    assert (incidents["model_timeout"]["count"], incidents["model_timeout"]["trace_count"]) == (2, 1)
+    assert incidents["model_timeout"]["later_success_at"] > incidents["model_timeout"]["latest_at"]
+    assert incidents["model_invalid_response"]["assessment"] == "unknown"
+    assert incidents["processing_failed"]["assessment"] == "unknown"
+    assert all(item["assessment"] == "later_success" for item in read_trace(
+        ops, "fiction", old, hours=24, status="failed", incident="model_timeout")["incidents"])
+    ops.write([record(16, 4, "provider.call", "error", survey=None, reason="timeout", **route),
+               record(17, 2, "provider.call", "ok", survey=None, **route)])
+    latest = next(item for item in overview()["history"]["incidents"] if item["code"] == "model_timeout")
+    assert (latest["count"], latest["trace_count"], latest["assessment"]) == (3, 2, "unknown")
+    results = read_trace_list(ops, "fiction", page=1, incident="model_timeout", **args)
+    assert results["total"] == 2 and {row["trace_id"] for row in results["traces"]} == {old, f"{16:032x}"}
+    assert all(item["assessment"] == "later_success" for item in read_trace(
+        ops, "fiction", old, hours=24, status="failed", incident="model_timeout")["incidents"])
 
 
 def test_incomplete_trace_keeps_its_root_and_ledger_usage_unknown(tmp_path):
@@ -254,27 +335,79 @@ def test_operator_scope_and_actions_are_read_only_and_facility_bound(postgres_ds
             trace.mark("held", reason="no_evidence")
         with span("guidance", sink=ops, facility="east") as trace:
             trace.mark("error", reason="search_failed")
-        assert admin.post("/api/knowledge", json={"facility_id": "east", "title": "期限切れの案内", "content": "架空資料です。",
-            "status": "active", "effective_from": "2020-01-01", "effective_to": "2020-01-02"}).is_success
+        created = admin.post("/api/knowledge", json={"facility_id": "east", "title": "期限切れの案内", "content": "架空資料です。",
+            "status": "active", "effective_from": "2020-01-01", "effective_to": "2020-01-02"})
+        assert created.is_success
+        source = created.json()
 
         facility = admin.get("/api/ops").json()
         assert facility["data_mode"] == "demo" and facility["state"] == "attention"
         notices = {row["code"]: row for row in facility["alerts"]}
-        assert {"documents_expired", "search_unavailable", "worker_unconfirmed", "model_unavailable"} <= notices.keys()
+        assert set(notices) == {"documents_expired", "worker_unconfirmed"}
+        history = {item["code"]: item for item in facility["history"]["incidents"]}
+        assert set(history) == {"search_unavailable", "model_timeout"}
+        expired, = facility["current"]["expired_sources"]["items"]
+        assert (expired["source_id"], expired["revision_id"], expired["revision"], expired["version"]) == (source["source_id"], source["document_id"], source["revision"], source["version"])
+        doc_page = admin.get("/api/ops/current/documents?hours=1").json()
+        assert doc_page["total"] == 1 and doc_page["items"][0] == expired
+        assert other.get("/api/ops/current/documents").json()["items"] == []
+        assert "架空資料です。" not in str(doc_page)
         assert notices["documents_expired"]["destination"] == "knowledge" and notices["worker_unconfirmed"]["destination"] == "review"
         assert facility["worker"]["scope"] == "deployment" and facility["worker"]["state"] == "stale"
         assert facility["coverage"]["unscoped_spans"] == 1
         assert facility["usage"]["reserved_usd"] == .4 and facility["usage"]["estimate_usd"] is None
         selected = admin.get("/api/ops", params={"survey_id": active["id"], "subject": subject_id(started["id"])}).json()
         assert selected["scope"]["survey_id"] == active["id"]
-        assert {row["code"] for row in selected["alerts"]} == {"worker_unconfirmed", "model_unavailable"}
+        assert {row["code"] for row in selected["alerts"]} == {"worker_unconfirmed"}
+        assert not selected["current"]["expired_sources"]["applicable"]
         assert all(row["survey_id"] == active["id"] for row in selected["traces"])
         assert any(row["state"] == "queued" and row["overdue_count"] == 1 for row in selected["queue"])
-        error_path = "/api/ops/traces/" + notices["model_unavailable"]["trace_id"]
+        error_path = "/api/ops/traces/" + history["model_timeout"]["trace_id"]
         assert admin.get(error_path, params={"survey_id": active["id"], "subject": subject_id(started["id"])}).is_success
         assert admin.get(error_path, params={"survey_id": secondary["id"]}).status_code == 404
         assert other.get(error_path).status_code == 404
+        assert other.get("/api/ops/traces?status=failed&incident=model_timeout").json()["total"] == 0
+        assert admin.get(error_path, params={"incident": "model_timeout", "status": "failed"}).is_success
+        assert admin.get(error_path, params={"incident": "ledger_unavailable", "status": "failed"}).status_code == 404
+        assert admin.get("/api/ops/traces?incident=wrong_code").status_code == 422
         assert admin.get("/api/ops", params={"survey_id": secondary["id"]}).json()["alerts"] == []
+
+        updated = admin.put(f"/api/knowledge/{source['source_id']}", json={"expected_revision": source["revision"],
+            "effective_to": "2020-01-03", "status": "active"})
+        assert updated.is_success
+        replacement, = admin.get("/api/ops/current/documents").json()["items"]
+        assert replacement["revision_id"] != expired["revision_id"]
+        assert replacement["revision"] == expired["revision"] + 1 and replacement["effective_to"] == "2020-01-03"
+
+        # Pagination keeps the current inventory independent of the historical
+        # time picker, and two jobs with one conversation are two job records.
+        with ops.store.transaction() as conn:
+            old = datetime.now(timezone.utc) - timedelta(hours=3)
+            first = conn.execute("UPDATE jobs SET updated_at=%s WHERE survey_id=%s RETURNING id", (old, active["id"])).fetchone()["id"]
+            second = "job_second_fixture"
+            conn.execute("""INSERT INTO jobs (id, task, survey_id, schema_id, conversation_id, state, attempts,
+                    origin, input_fingerprint, created_at, updated_at, body)
+                SELECT %s, task, survey_id, schema_id, conversation_id, 'running', 1, origin,
+                    input_fingerprint, created_at, updated_at, body || jsonb_build_object('lease_expires_at', %s::text)
+                FROM jobs WHERE id=%s""", (second, old.isoformat(), first))
+        filters = {"survey_id": active["id"], "subject": subject_id(started["id"]), "hours": 1, "page_size": 1}
+        jobs_one = admin.get("/api/ops/current/jobs", params=filters).json()
+        jobs_two = admin.get("/api/ops/current/jobs", params={**filters, "page": 2}).json()
+        assert jobs_one["total"] == jobs_two["total"] == 2
+        items = jobs_one["items"] + jobs_two["items"]
+        assert {row["job_id"] for row in items} == {first, second}
+        assert {row["conversation_id"] for row in items} == {started["id"]}
+        assert {row["reason"] for row in items} == {"queued_overdue", "lease_expired"}
+        assert jobs_one["oldest_waiting_seconds"] == jobs_two["oldest_waiting_seconds"] == pytest.approx(10800, abs=2)
+        assert other.get("/api/ops/current/jobs", params=filters).status_code == 404
+        assert other.get("/api/ops/current/jobs", params={"subject": subject_id(started["id"])}).json()["total"] == 0
+        assert admin.get("/api/ops", params=filters).json()["current"]["jobs"]["total"] == 2
+        with ops.store.transaction() as conn:
+            conn.execute("UPDATE jobs SET state='succeeded' WHERE survey_id=%s", (active["id"],))
+            conn.execute("UPDATE rdp_ops_heartbeat SET seen_at=%s WHERE component='worker-external'", (time.time(),))
+        after = admin.get("/api/ops", params=filters).json()
+        assert after["current"]["state"] == "clear" and after["current"]["jobs"]["total"] == 0
+        assert after["history"]["incidents"][0]["code"] == "model_timeout"
 
         member = admin.post("/api/staff/accounts", json={"username": "east-reader", "password": PASSWORD,
             "display_name": "架空閲覧担当", "role": "viewer"})

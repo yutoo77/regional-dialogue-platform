@@ -237,8 +237,15 @@ class Diagnostics:
                 params.append(value)
         return " AND ".join(where), params
 
-    def read_rows(self, conn, facility, since, as_of, *, trace=None, subject=None, survey=None, limit=None):
+    def read_rows(self, conn, facility, since, as_of, *, trace=None, subject=None, survey=None, limit=None,
+                  name=None, outcome=None):
         scope, params = self._scope(facility, since, as_of, trace=trace, subject=subject, survey=survey)
+        if name:
+            scope += " AND name=?"
+            params.append(name)
+        if outcome:
+            scope += " AND outcome=?"
+            params.append(outcome)
         query = "SELECT * FROM rdp_ops_spans WHERE " + scope + " ORDER BY started_at DESC, span_id"
         if limit is not None:
             query += " LIMIT ?"

@@ -28,6 +28,8 @@ import ReviewFields from "./ReviewFields";
 import ReviewAudit, { ExcludedDetails } from "./ReviewAudit";
 import { useStaffAccess } from "./StaffAccess";
 import { StaffToolButton, StaffToolLink } from "./StaffToolButton";
+import { opsIdentifier, opsReturnTo } from "./opsNavigation";
+import { ConversationProcessing } from "./ConversationProcessing";
 import "./review.css";
 import "./staff-workflow.css";
 
@@ -81,7 +83,7 @@ function readReviewLocation(initialTab: ReviewTab) {
 
 function readReturnTo(query: URLSearchParams) {
   const target = query.get("return_to") ?? "";
-  return /^\/admin\/(insights|results)(\?|$)/.test(target) ? target : "";
+  return /^\/admin\/(insights|results)(\?|$)/.test(target) ? target : opsReturnTo(target);
 }
 
 function replaceReviewQuery(values: Record<string, string>) {
@@ -222,10 +224,12 @@ export default function ReviewPage({
   const hasDetail = !!(selectedId || conversationId);
   const returnTo = readReturnTo(new URLSearchParams(window.location.search));
   const returnParams = returnTo ? new URL(returnTo, window.location.origin).searchParams : null;
-  const returnLabel = returnTo.startsWith("/admin/results")
+  const fromOps = returnTo.startsWith("/admin/diagnostics");
+  const opsJob = fromOps ? opsIdentifier(new URLSearchParams(window.location.search).get("ops_job")) : "";
+  const returnLabel = fromOps ? "運用状況" : returnTo.startsWith("/admin/results")
     ? (returnParams?.get("analysis") === "1" ? "集計" : returnParams?.get("voice") ? "意見" : returnParams?.get("topic") ? "話題" : "意見一覧")
     : (returnParams?.get("tab") === "issues" ? "対応" : "傾向");
-  const focused = !!returnTo && !!selectedId;
+  const focused = !!returnTo && (!!selectedId || fromOps && !!conversationId);
   const DetailHeading = focused ? "h1" : "h2";
   const query = new URLSearchParams();
   if (surveyId) query.set("survey_id", surveyId);
@@ -901,6 +905,7 @@ export default function ReviewPage({
               </>
             ) : conversation && conversationId ? (
               <div className="review-conversation-content">
+                {opsJob && <ConversationProcessing key={`${conversationId}/${opsJob}`} jobId={opsJob} surveyId={surveyId} conversationId={conversationId} refresh={refresh} />}
                 <div className="source-messages">
                   {conversation?.messages.map((item) => message(item, false))}
                 </div>

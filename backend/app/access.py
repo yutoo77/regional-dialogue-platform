@@ -64,7 +64,7 @@ _RULES = (
     ("PUT", rf"/api/schemas/{_ID}", "admin", "schema"),
     ("POST", rf"/api/schemas/{_ID}/confirm", "admin", "schema"),
     ("GET", r"/api/llm/diagnostics", "admin", None),
-    ("GET", r"/api/ops(?:/traces/[a-f0-9]{32})?", "admin", None),
+    ("GET", r"/api/ops(?:/traces(?:/[a-f0-9]{32})?|/current/(?:documents|jobs))?", "admin", None),
     ("POST", r"/api/conversations", "admin", "body_survey"),
     ("GET", rf"/api/conversations/{_ID}", "viewer", "conversation"),
     ("POST", rf"/api/conversations/{_ID}/(?:messages(?:/[^/]+/retry)?|close|finish|abandon)", "admin", "conversation"),
