@@ -4,8 +4,9 @@ import { api } from '../api';
 import { useStaffAccess } from './StaffAccess';
 
 export interface ProcessingJob { id: string; state: string; task: string; conversation_id: string; error?: string; retryable?: boolean; attempts?: number }
-const hasAttempts = (job: ProcessingJob) => typeof job.attempts === 'number' && Number.isInteger(job.attempts) && job.attempts >= 0;
-export const canRetryOpinionJob = (job: ProcessingJob) => job.state === 'failed' && job.task !== 'summary' && job.retryable === true && hasAttempts(job) && job.attempts! < 3;
+const hasAttempts = (job: ProcessingJob): job is ProcessingJob & { attempts: number } =>
+  typeof job.attempts === 'number' && Number.isInteger(job.attempts) && job.attempts >= 0;
+export const canRetryOpinionJob = (job: ProcessingJob) => job.state === 'failed' && job.task !== 'summary' && job.retryable === true && hasAttempts(job) && job.attempts < 3;
 export function submitOpinionRetry(job: ProcessingJob) {
   if (!canRetryOpinionJob(job)) return Promise.reject(new Error('この処理は再試行できません。'));
   return api('/jobs/' + encodeURIComponent(job.id) + '/retry', 'POST');

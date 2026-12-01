@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 const facility = 'ops-fixture';
-const survey = { id: 'ops-survey', title: '架空施設の来訪調査' };
+const survey = { id: 'ops-survey', title: '架空施設の来訪調査', schemas: [] };
 const sourceId = 'fixture-source', revisionId = 'fixture-document';
 const jobId = 'fixture-job', conversationId = 'fixture-conversation';
 const traceId = 'b'.repeat(32), secondTrace = 'd'.repeat(32);
