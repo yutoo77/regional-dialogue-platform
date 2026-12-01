@@ -11,7 +11,7 @@ from threading import Lock
 from contextlib import asynccontextmanager
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
@@ -33,6 +33,7 @@ from .access import install_access_control, visitor_claim
 from .pg_store import PostgresStore
 from .retrieval import HybridRetriever, OllamaEmbeddings
 from .visitor_discovery import discoverable_surveys, invited_survey
+from .ops_overview import read_overview as read_ops_overview, read_trace as read_ops_trace
 
 ROOT = Path(__file__).resolve().parents[2]
 load_dotenv(ROOT / ".env")
@@ -79,6 +80,7 @@ def create_app(db_path=None, ai_mode=None, provider=None, generation_enabled=Non
         generation_enabled = configured_generation == "true"
     database_path = db_path or os.getenv("DATABASE_PATH") or ROOT / "data" / "regional-dialogue.sqlite3"
     budget_ready = not isinstance(selected_provider, LLMProvider) or selected_provider.allowance is not None
+    ops_available = auth_required and proxy_token is None and os.getenv("RDP_OPS_ENABLED", "false").strip().lower() == "true"
     provider_allows_facility_settings = getattr(selected_provider, "supports_facility_dialogue", False)
     facility_knowledge_search = (mode == "llm" and auth_required and embeddings is not None
                                  and provider_allows_facility_settings
@@ -189,6 +191,8 @@ def create_app(db_path=None, ai_mode=None, provider=None, generation_enabled=Non
             result["server_audio_only"] = True
         if visitor_consent_required:
             result["visitor_consent_required"] = True
+        if ops_available:
+            result["ops_available"] = True
         if isinstance(selected_provider, LLMProvider) and not auth_required:
             result["llm"] = {"configured": bool(selected_provider.key), "model": selected_provider.model,
                              "reasoning_effort": selected_provider.reasoning_effort,
@@ -234,6 +238,33 @@ def create_app(db_path=None, ai_mode=None, provider=None, generation_enabled=Non
     def create_survey(request: Request, data: SurveyCreate):
         return service().create_survey(survey_input(request, data))
 
+    def ops_access(request):
+        actor = getattr(request.state, "staff", None)
+        if not ops_available or not actor:
+            raise HTTPException(404)
+        return service().ops, actor.facility_id
+
+    @app.get("/api/ops")
+    def overview_ops(request: Request, hours: int = Query(24, ge=1, le=168),
+                     subject: str | None = Query(None, pattern=r"^[a-f0-9]{32}$"),
+                     survey_id: str | None = Query(None, min_length=1, max_length=120)):
+        diagnostics, facility = ops_access(request)
+        try:
+            return read_ops_overview(diagnostics, facility, hours=hours, survey=survey_id, subject=subject, data_mode=mode,
+                                     worker_mode=worker_mode if generation_enabled and budget_ready else "disabled")
+        except LookupError:
+            raise HTTPException(404) from None
+
+    @app.get("/api/ops/traces/{trace_id}")
+    def inspect_ops(request: Request, trace_id: str,
+                    subject: str | None = Query(None, pattern=r"^[a-f0-9]{32}$"),
+                    survey_id: str | None = Query(None, min_length=1, max_length=120)):
+        diagnostics, facility = ops_access(request)
+        try:
+            return read_ops_trace(diagnostics, facility, trace_id, survey=survey_id, subject=subject)
+        except LookupError:
+            raise HTTPException(404) from None
+
     @app.post("/api/projects/start", status_code=201)
     def start_project(request: Request, data: ProjectStart):
         return generation_service().start_project(survey_input(request, data))
@@ -277,11 +308,14 @@ def create_app(db_path=None, ai_mode=None, provider=None, generation_enabled=Non
             raise ServiceError(422, "対象期間・設定版・データ由来の指定を確認してください") from None
 
     @app.post("/api/results/generate", status_code=202)
-    def generate_insight(data: InsightRequest):
+    def generate_insight(data: InsightRequest, request: Request):
         selected = generation_service()
         if not selected_provider.origin.startswith("demo") and os.getenv("AI_ENRICHMENT_ENABLED", "false").lower() != "true":
             raise ServiceError(403, "文章整理の有料生成は未承認のため停止しています。既存の件数・原文は利用できます。")
-        job = InsightService(selected.store, selected_provider).enqueue(**data.model_dump())
+        from .telemetry import span
+        actor = getattr(request.state, "staff", None)
+        with span("summary.queue", sink=selected.ops, facility=actor.facility_id if actor else None):
+            job = InsightService(selected.store, selected_provider).enqueue(**data.model_dump())
         if worker := getattr(app.state, "job_worker", None):
             worker.wake.set()
         return job

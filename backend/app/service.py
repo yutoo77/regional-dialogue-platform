@@ -34,6 +34,9 @@ from .validation import validate_candidate
 _REPLY_LOG = logging.getLogger("uvicorn.error.rdp.reply")
 
 
+from .telemetry import Diagnostics, event as ops_event, link as ops_link, span as ops_span, subject_id, update as ops_update
+
+
 def _elapsed_ms(started):
     return round((time.perf_counter() - started) * 1000, 1)
 
@@ -64,6 +67,9 @@ class Service:
         from .knowledge import KnowledgeService
 
         self.store = store
+        origin = getattr(provider, "origin", "")
+        data_mode = "demo" if isinstance(origin, str) and origin.startswith("demo") else "llm" if origin == "llm" else None
+        self.ops = Diagnostics.enabled(store, data_mode=data_mode)
         self.provider = provider
         self.character_profiles = character_profiles
         self.generation_enabled = generation_enabled
@@ -162,6 +168,10 @@ class Service:
         return {**survey, "schemas": []}
 
     def start_project(self, data):
+        with ops_span("schema.setup", sink=self.ops, facility=data.get("facility_id")) as trace:
+            return self._start_project(data, trace)
+
+    def _start_project(self, data, trace):
         """Prepare a usable configuration, without representing this as human approval."""
         from .jobs import process_alive
         data = deepcopy(data)
@@ -182,6 +192,7 @@ class Service:
                 if request["input_fingerprint"] != fingerprint:
                     raise ServiceError(409, "同じ受付IDで目的を変更できません")
                 survey = self.require(conn, "survey", request["survey_id"])
+                trace.bind_survey(survey["id"])
                 if request["state"] == "succeeded":
                     return self.survey_view(conn, survey)
                 age = (datetime.now(timezone.utc) - datetime.fromisoformat(request["created_at"])).total_seconds()
@@ -196,6 +207,7 @@ class Service:
                           "dataset_kind": "demo" if self.provider.origin.startswith("demo") else "unspecified"}
                 survey["facility_id"] = survey.get("facility_id") or survey["id"]
                 self.store.put(conn, "survey", survey)
+                trace.bind_survey(survey["id"])
             request = {"id": request_id, "survey_id": survey["id"], "input_fingerprint": fingerprint,
                        "state": "running", "owner_pid": os.getpid(), "run_token": token, "created_at": now()}
             self.store.put(conn, "setup_request", request)
@@ -206,6 +218,7 @@ class Service:
             definition = SchemaProposal.model_validate(self.provider.propose_schema(survey)).model_dump()
             origin = self.provider.origin
         except Exception:
+            ops_update("fallback", reason="generation_failed")
             # Failure is explicit and never masquerades as a successful AI proposal.
             setup_error = ("AIによる準備を完了できませんでした。汎用の聞き取り案を確認してください。" if review else
                            "AIによる準備を完了できなかったため、汎用の聞き取り設定を使用しています。")
@@ -239,7 +252,8 @@ class Service:
 
     def propose(self, survey_id):
         survey = self.get_survey(survey_id)
-        definition = SchemaProposal.model_validate(self.provider.propose_schema(survey)).model_dump()
+        with ops_span("schema.propose", sink=self.ops, facility=survey["facility_id"], survey=survey_id):
+            definition = SchemaProposal.model_validate(self.provider.propose_schema(survey)).model_dump()
         with self.store.transaction() as conn:
             self.require(conn, "survey", survey_id)
             versions = [s["version"] for s in self.store.all(conn, "schema") if s["survey_id"] == survey_id]
@@ -374,11 +388,16 @@ class Service:
 
     def add_message(self, conversation_id, text, client_message_id=None):
         conversation, schema, survey = self.context(conversation_id)
+        with ops_span("turn.request", sink=self.ops, facility=survey["facility_id"], survey=survey["id"], subject=conversation_id):
+            return self._add_message(conversation_id, text, client_message_id, conversation, schema, survey)
+
+    def _add_message(self, conversation_id, text, client_message_id, conversation, schema, survey):
         if conversation["status"] != "active":
             raise ServiceError(409, "終了した会話には発言を追加できません")
         if sum(m["role"] == "user" for m in conversation["messages"]) >= 50:
             raise ServiceError(422, "初期版の一会話は利用者発言50件までです。新しい会話を作成してください")
         token = client_message_id or identifier("submission")
+        receipt_started = time.perf_counter()
         with self.store.transaction() as conn:
             current = self.require(conn, "conversation", conversation_id)
             duplicate = next((m for m in current["messages"] if m.get("client_message_id") == token), None)
@@ -397,6 +416,7 @@ class Service:
             current["messages"].append(user_message)
             current["updated_at"] = now()
             self.store.put(conn, "conversation", current)
+        ops_event("turn.receive", elapsed_ms=_elapsed_ms(receipt_started))
         return self._respond(conversation_id, user_message["id"], survey, schema, attempt=1)
 
     def _select_knowledge_route(self, survey, messages, *, focused=False):
@@ -537,8 +557,19 @@ class Service:
         return route, reply
 
     def _guidance_reply(self, facility_id, route, messages, *, character_snapshot=None, knowledge_search=None):
-        question = route.get("question", messages[-1]["text"])
         mode = knowledge_search or self._startup_search_mode()
+        with ops_span("guidance", policy=mode) as trace:
+            reply, context, refs = self._guidance_traced(facility_id, route, messages, character_snapshot, mode)
+            reason = context.get("fallback_reason")
+            trace.mark("error" if reason in {"search_failed", "generation_failed", "invalid_answer", "assessment_failed"}
+                       else "held" if not refs else "fallback" if reason else "ok",
+                       policy=mode, reason=reason, attempts=context.get("retrieval_attempts"), citations=len(refs),
+                       search_method=context.get("search_method"), embedding_status=context.get("embedding_status"),
+                       evidence_status=context.get("evidence_status"), answer_mode=context.get("answer_mode"))
+            return reply, context, refs
+
+    def _guidance_traced(self, facility_id, route, messages, character_snapshot, mode):
+        question = route.get("question", messages[-1]["text"])
         if live_question(question):
             return DialogueReply(text=LIVE_UNAVAILABLE).model_dump(), {
                 "retrieval_policy": mode, "retrieval_attempts": 0, "fallback_reason": "live_state_unknown"}, []
@@ -574,7 +605,10 @@ class Service:
             unavailable = {"expired_only": "期限切れの資料しかないため、現在の案内は確認できませんでした。",
                            "future_only": "今後の案内資料はありますが、現在の案内は確認できませんでした。"}
             return DialogueReply(text=unavailable.get(context.get("availability"), UNAVAILABLE)).model_dump(), context, []
-        options = knowledge.answer_options(facility_id, context, question)
+        with ops_span("rag.answer_options", candidates=len(context["results"])) as trace:
+            options = knowledge.answer_options(facility_id, context, question)
+            if options is None:
+                trace.mark("held", reason="source_changed")
         if options is None:
             context["evidence_status"] = "stale"
             context["fallback_reason"] = "source_changed"
@@ -618,6 +652,8 @@ class Service:
             reply, refs = DialogueReply(text=UNAVAILABLE).model_dump(), []
         finally:
             context["guidance_ms"] = _elapsed_ms(generation_started)
+            ops_event("guidance.generate", elapsed_ms=context["guidance_ms"],
+                      reason=context.get("fallback_reason"), answer_mode=context.get("answer_mode"))
         return reply, context, refs
 
     @staticmethod
@@ -626,6 +662,14 @@ class Service:
                              presentation={"expression": "attentive", "gesture": "tilt", "intensity": .15}).model_dump()
 
     def _respond(self, conversation_id, message_id, survey, schema, *, attempt):
+        facility = survey.get("facility_id") or survey["id"]
+        with ops_span("turn.reply", sink=self.ops, facility=facility, survey=survey["id"], subject=conversation_id,
+                      attempts=attempt, turn_ref=subject_id(message_id)) as trace:
+            result = self._respond_traced(conversation_id, message_id, survey, schema, attempt=attempt, trace=trace)
+        ops_update(trace.outcome, **trace.attributes)
+        return result
+
+    def _respond_traced(self, conversation_id, message_id, survey, schema, *, attempt, trace):
         started = time.perf_counter()
         with self.store.connection() as conn:
             conversation = self.require(conn, "conversation", conversation_id)
@@ -646,6 +690,7 @@ class Service:
             else:
                 route = self._select_knowledge_route(survey, conversation["messages"], focused=focused)
             decision_ms = _elapsed_ms(started)
+            ops_event("turn.route", elapsed_ms=decision_ms, route=route.get("route"), method=route.get("method"))
             behavior = (turn_context(conversation["messages"], guidance=False, intentions=route.get("intentions", ()),
                                      conversational=version in CONVERSATIONAL_DIALOGUE_VERSIONS,
                                      intent_closing_only=version in CONTEXTUAL_PERSONA_CLOSING_VERSIONS)
@@ -698,37 +743,41 @@ class Service:
             fallback = "response_failed"
             error = "発言は保存しましたが、返答を準備できませんでした。続けて入力するか、保存して終了できます。"
             reply = None
+        save_started = time.perf_counter()
         with self.store.transaction() as conn:
             current = self.require(conn, "conversation", conversation_id)
             message = next(m for m in current["messages"] if m["id"] == message_id)
             if message.get("reply_state") != "running" or message.get("reply_attempts") != attempt:
                 return self.conversation_view(conn, current)
             if reply and context is not None:
-                if references and (alias_reference := context.get("alias_reference")):
-                    references.insert(0, alias_reference)
-                    reply["text"] = f'{context["alias_intro"]}\n{reply["text"]}'
-                    reply["knowledge_source_ids"] = list(dict.fromkeys([alias_reference["source_id"], *reply["knowledge_source_ids"]]))
-                snapshot = context.get("source_snapshot")
-                if snapshot is not None and not self.knowledge.references_current(
-                    facility_id, references, conn=conn, source_snapshot=snapshot,
-                ):
-                    reply = DialogueReply(text=STALE).model_dump()
-                    references = []
-                    context.update(availability="unavailable", conflicts=[], evidence_status="stale", fallback_reason="source_changed")
-                reply["knowledge_references"] = references
-                reply["knowledge_notices"] = context.get("notices", [])
-                availability = context.get("availability", "unavailable")
-                reply["knowledge_availability"] = "unavailable" if not references and availability in ("current", "unknown_only") else availability
-                reply["knowledge_conflicts"] = context.get("conflicts", [])
-                if context.get("availability") == "conflict":
-                    reply["guidance_state"] = "needs_check"
-                reply["knowledge_retrieval"] = {
-                    **{key: context[key] for key in ("retrieval_policy", "retrieval_attempts",
-                        "evidence_status", "search_method", "embedding_status", "index_version", "fallback_reason") if key in context},
-                    "answer_status": "verified" if references else "held",
-                }
-                if references and context.get("answer_mode"):
-                    reply["knowledge_retrieval"]["answer_mode"] = context["answer_mode"]
+                with ops_span("guidance.verify") as verification:
+                    if references and (alias_reference := context.get("alias_reference")):
+                        references.insert(0, alias_reference)
+                        reply["text"] = f'{context["alias_intro"]}\n{reply["text"]}'
+                        reply["knowledge_source_ids"] = list(dict.fromkeys([alias_reference["source_id"], *reply["knowledge_source_ids"]]))
+                    snapshot = context.get("source_snapshot")
+                    if snapshot is not None and not self.knowledge.references_current(
+                        facility_id, references, conn=conn, source_snapshot=snapshot,
+                    ):
+                        reply = DialogueReply(text=STALE).model_dump()
+                        references = []
+                        context.update(availability="unavailable", conflicts=[], evidence_status="stale", fallback_reason="source_changed")
+                    reply["knowledge_references"] = references
+                    reply["knowledge_notices"] = context.get("notices", [])
+                    availability = context.get("availability", "unavailable")
+                    reply["knowledge_availability"] = "unavailable" if not references and availability in ("current", "unknown_only") else availability
+                    reply["knowledge_conflicts"] = context.get("conflicts", [])
+                    if context.get("availability") == "conflict":
+                        reply["guidance_state"] = "needs_check"
+                    reply["knowledge_retrieval"] = {
+                        **{key: context[key] for key in ("retrieval_policy", "retrieval_attempts",
+                            "evidence_status", "search_method", "embedding_status", "index_version", "fallback_reason") if key in context},
+                        "answer_status": "verified" if references else "held",
+                    }
+                    if references and context.get("answer_mode"):
+                        reply["knowledge_retrieval"]["answer_mode"] = context["answer_mode"]
+                    verification.mark("ok" if references else "held", citations=len(references),
+                                      reason=context.get("fallback_reason"), answer_mode=context.get("answer_mode"))
             if reply:
                 reply["knowledge_route"] = route
             message["reply_state"] = "failed" if error else "succeeded"
@@ -740,7 +789,15 @@ class Service:
             current["updated_at"] = now()
             self.store.put(conn, "conversation", current)
             result = self.conversation_view(conn, current)
+        ops_event("turn.save", elapsed_ms=_elapsed_ms(save_started), outcome="error" if error else "ok")
         details = context or {}
+        reason = details.get("fallback_reason") or fallback
+        verified = bool(reply and reply.get("knowledge_references"))
+        outcome = ("error" if error or reason in {"search_failed", "generation_failed", "invalid_answer", "assessment_failed"}
+                   else "held" if context is not None and not verified
+                   else "fallback" if reason else "ok")
+        trace.mark(outcome, route=route.get("route"), method=route.get("method"), reason=reason,
+                   attempts=attempt, citations=len(reply.get("knowledge_references", ())) if reply else 0)
         _REPLY_LOG.info("visitor_reply status=%s route=%s method=%s reason=%s decision_ms=%s retrieval_ms=%s guidance_ms=%s total_ms=%s",
                         "failed" if error else "saved", route.get("route", "unavailable"), route.get("method", "rules"),
                         details.get("fallback_reason") or fallback or "none", decision_ms,
@@ -769,6 +826,13 @@ class Service:
         return self._respond(conversation_id, message_id, survey, schema, attempt=attempt)
 
     def close(self, conversation_id):
+        if not self.ops:
+            return self._close(conversation_id)
+        _, _, survey = self.context(conversation_id, "extract")
+        with ops_span("conversation.close", sink=self.ops, facility=survey["facility_id"], survey=survey["id"], subject=conversation_id):
+            return self._close(conversation_id)
+
+    def _close(self, conversation_id):
         """Acknowledge durable source receipt; extraction is a separate persistent job."""
         conversation, schema, survey = self.context(conversation_id, "extract")
         if conversation["status"] in ("closed", "completed"):
@@ -799,6 +863,8 @@ class Service:
                    "survey_id": survey["id"], "schema_id": schema["id"], "input_fingerprint": fingerprint,
                    "origin": conversation["origin"], "state": "queued", "attempts": 0,
                    "retryable": False, "error": None, "created_at": stamp, "updated_at": stamp}
+            if parent := ops_link():
+                job["ops_parent"] = parent
             if context_version:
                 job["extraction_context_version"] = context_version
             if not self.store.get(conn, "job", job_id):
@@ -865,6 +931,22 @@ class Service:
             InsightService(self.store, self.provider).enqueue(**collection["scope"])
 
     def run_job(self, job_id):
+        if not self.ops:
+            return self._run_job(job_id)
+        with self.store.connection() as conn:
+            previous = self.require(conn, "job", job_id)
+            survey = self.require(conn, "survey", previous["survey_id"])
+        queued_at = datetime.fromisoformat(previous["updated_at"])
+        queue_ms = max(0, (datetime.now(timezone.utc) - queued_at).total_seconds() * 1000) if previous["state"] == "queued" else None
+        with ops_span("worker.job", sink=self.ops, facility=survey["facility_id"], survey=survey["id"], subject=previous.get("conversation_id"),
+                      parent=previous.get("ops_parent"), task=previous.get("task"), queue_ms=queue_ms,
+                      job_ref=subject_id(job_id)) as trace:
+            result = self._run_job(job_id)
+            trace.mark("error" if result["state"] == "failed" else "ok" if result["state"] == "succeeded" else "skipped",
+                       attempts=result.get("attempts"), count=len(result.get("candidate_ids", ())))
+            return result
+
+    def _run_job(self, job_id):
         from .jobs import owns_running_job
         from .observations import deduplicate_observations
         with self.store.connection() as conn:
@@ -904,7 +986,9 @@ class Service:
                     provider_info = {**provider_info, "roles": {**roles,
                         "extract": {**roles["extract"], "prompt_version": context_version}}}
             # No write transaction is held across this potentially billable operation.
-            extraction = Extraction.model_validate(extract(survey, schema, conversation["messages"], **extract_options)).model_dump()
+            with ops_span("extract.generate") as stage:
+                extraction = Extraction.model_validate(extract(survey, schema, conversation["messages"], **extract_options)).model_dump()
+                stage.mark(count=len(extraction["candidates"]))
             proposals = deduplicate_observations(extraction["candidates"], keep_originals=bool(context_fields))
             candidates = []
             stamp = now()
@@ -920,8 +1004,11 @@ class Service:
                     "processing_job_id": job_id, "ai_proposal": ai_proposal,
                     **({"additional_ai_proposals": originals[1:]} if len(originals) > 1 else {}), "history": []})
             required = [field for field in schema["fields"] if field["required"]]
-            if required:
+            if required or self.ops:
                 checked = [observation_view(candidate, schema, conversation["messages"]) for candidate in candidates]
+                ops_event("extract.verify", count=len(checked), confirmed=sum(bool(eligible(item)) for item in checked),
+                          citations=sum(len(item.get("evidence", ())) for item in checked))
+            if required:
                 present = {item["item_id"] for item in checked if eligible(item) and item.get("value") is not None}
                 for field in required:
                     if field["id"] not in present:

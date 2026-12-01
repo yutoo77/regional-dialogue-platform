@@ -325,7 +325,9 @@ class HybridRetriever:
                 identity = self._model_identity()
                 if identity != cached_identity:
                     raise EmbeddingUnavailable("Embeddingの版が変更されました")
-                vector, = self.embeddings.embed(["task: search result | query: " + normalized(query)])
+                from .telemetry import span
+                with span("embedding.query"):
+                    vector, = self.embeddings.embed(["task: search result | query: " + normalized(query)])
                 if identity != self._model_identity() or len(vector) != identity[-1]:
                     raise EmbeddingUnavailable("Embeddingの互換性を確認できません")
         except EmbeddingUnavailable:
@@ -335,8 +337,8 @@ class HybridRetriever:
         if vector is None:
             # A slow query can mean the encoder was unloaded. Rewarm asynchronously
             # even when all document vectors are already cached.
-            warming = self._schedule_warm(facility_id, documents, passages, missing or order[:1])
-            return [], "warming" if warming else "unavailable"
+            self._schedule_warm(facility_id, documents, passages, missing or order[:1])
+            return [], "query_failed"
         self._schedule_warm(facility_id, documents, passages, missing)
         scores = [(passage_id, math.sumprod(vector, value)) for passage_id, value in cached.items()]
         ranked = sorted((row for row in scores if row[1] >= MIN_COSINE), key=lambda row: (-row[1], row[0]))

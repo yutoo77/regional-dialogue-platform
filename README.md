@@ -91,6 +91,7 @@ docker compose exec api python /app/docker/run.py python -m backend.app.staff_ad
 
 ## 詳細技術資料
 
+- 施設管理者の運用状況、記録の見方、キー不要の回帰評価。 [運用とAI処理の観測](docs/llmops.md)
 - 設計、処理の境界、API。 [アーキテクチャ](docs/architecture.md) · [API契約](docs/api-contract.md)
 - 新規環境の確認、再現できる試験、架空施設での実モデル評価。 [検証と評価](docs/evaluation/README.md)
 - 単一施設のHTTPS、権限、バックアップ・復元。 [運用手順](docs/single-facility-operations.md)

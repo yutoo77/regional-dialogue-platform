@@ -4,6 +4,7 @@ from pydantic import ValidationError
 from .models import KnowledgeAssessment
 from .providers import ProviderError
 from .retrieval import normalized, tokens
+from .telemetry import span
 
 
 def _verified_quotes(evidence, passages):
@@ -47,6 +48,12 @@ def search_with_evidence(knowledge, provider, facility_id, query, messages, *, q
         context["statement_conflicts"] = statement_conflicts
         if context["availability"] == "conflict":
             return {**context, "evidence_status": "conflict"}
+        # A rewrite can recover from zero matches, but cannot make missing,
+        # retired or out-of-period documents eligible for the current facility.
+        if context.get("searchable_documents") == 0:
+            reason = {"expired_only": "source_expired", "future_only": "source_future"}.get(
+                context["availability"], "no_searchable_documents")
+            return {**context, "evidence_status": "insufficient", "fallback_reason": reason}
         latest = {hit["chunk_id"]: hit for hit in context["results"]}
         passages = {**latest, **{key: hit for key, hit in passages.items() if key not in latest}}
         if not callable(assess):
@@ -65,7 +72,9 @@ def search_with_evidence(knowledge, provider, facility_id, query, messages, *, q
                          for hit in passages.values()],
         }
         try:
-            judgment = KnowledgeAssessment.model_validate(assess(payload))
+            with span("rag.assess", candidates=len(passages)) as trace:
+                judgment = KnowledgeAssessment.model_validate(assess(payload))
+                trace.mark("held" if judgment.action in ("insufficient", "clarify") else "ok", route=judgment.action)
         except (ProviderError, ValidationError):
             fallback_reason = "assessment_failed"
             break

@@ -78,6 +78,8 @@ class JobWorker:
         self.service = service
         self.heartbeat = heartbeat
         self.semantic_topics = SemanticTopics.from_environment(service.store, provider=service.provider)
+        if self.semantic_topics:
+            self.semantic_topics.ops = getattr(service, "ops", None)
         self.stopped = threading.Event()
         self.wake = threading.Event()
         self.thread = threading.Thread(target=self.run, name="regional-extraction", daemon=True)
@@ -103,6 +105,8 @@ class JobWorker:
                     job_ids = []
                 if self.heartbeat:
                     self.heartbeat()
+                if getattr(self.service, "ops", None):
+                    self.service.ops.heartbeat("worker-external" if self.service.external_worker else "worker-embedded")
                 for job_id in job_ids:
                     if self.stopped.is_set():
                         break

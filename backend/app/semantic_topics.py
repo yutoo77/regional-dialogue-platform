@@ -135,6 +135,7 @@ class SemanticTopics:
         self.store = store
         self.encoder = encoder
         self.judge = judge
+        self.ops = None
 
     @classmethod
     def from_environment(cls, store, provider=None):
@@ -171,6 +172,8 @@ class SemanticTopics:
             due = self.store.topic_embedding_due(conn, identity, 1 if self.judge else BATCH_SIZE)
             for row in due:
                 candidate = self.store.get(conn, "candidate", row["id"])
+                if self.ops:
+                    row = {**row, "ops_conversation": candidate["conversation_id"]}
                 schema = self.store.get(conn, "schema", row["schema_id"])
                 messages = self.store.get(conn, "conversation", candidate["conversation_id"])["messages"]
                 view = observation_view(candidate, schema, messages)
@@ -213,7 +216,10 @@ class SemanticTopics:
                     self._link(conn, row, identity, vector_format)
         if self.judge:
             for row in saved:
-                self._judge_link(row, identity, vector_format)
+                from .telemetry import span
+                with span("semantic.judge", sink=self.ops, facility=row.get("facility_id"),
+                          subject=row.get("ops_conversation")):
+                    self._judge_link(row, identity, vector_format)
         return len(saved)
 
     def _ranked(self, conn, row, identity, vector_format, *, lexical_gates):
@@ -352,6 +358,9 @@ class SemanticTopics:
                                                               metadata=metadata) else "stale"
             self.store.put(conn, "theme_assessment", {**attempt, "state": state, "provider_info": metadata,
                                                      "updated_at": stamp()})
+        from .telemetry import event
+        event("semantic.commit", outcome="error" if state in ("invalid_target", "failed") else "ok" if state == "linked" else "held",
+              route=state, candidates=len(shortlist))
 
     def _persist(self, conn, identity, source, by_id, incoming, key, match, *, decision=None, metadata=None):
         scope = source["scope"]

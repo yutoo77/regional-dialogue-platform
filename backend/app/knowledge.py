@@ -18,10 +18,12 @@ from pydantic import Field, ValidationError, field_validator, model_validator
 
 from .dialogue_policy import stop_signal
 from .grounded_guidance import (authoritative_statements, build_answer_options, detected_fact_conflicts, documented_alias,
-                                has_multiple_fact_types, matching_evidence, nominal_subjects, requested_evidence)
+                                has_alias_quote, has_multiple_fact_types, matching_evidence, nominal_subjects,
+                                requested_evidence)
 from .models import StrictModel
 from .retrieval import INDEX_VERSION as HYBRID_INDEX_VERSION, passages_for
 from .service import ServiceError, identifier, now
+from .telemetry import span
 
 JST = timezone(timedelta(hours=9))
 SourceType = Literal["manual", "official_document", "fictional"]
@@ -606,14 +608,16 @@ class KnowledgeService:
             options = build_answer_options(question, hits, documents, verified_only=agentic,
                                            matches_subject=_question_match(question, scope_query),
                                            subject_keys=_subject_keys, scope_query=scope_query, conflicts=conflicts)
-            if not agentic or len(hits) < 2:
+            if not agentic or len(hits) < 2 or not has_alias_quote(question, hits):
                 return options
             # The assessor's exact quotes can establish both a nickname and an
             # answer. Check the nickname for competing definitions in the live catalog.
-            current = [document for _, version in context["source_snapshot"]
-                       if (document := self.store.get(conn, "knowledge_version", version))
-                       and document["facility_id"] == facility_id and freshness(document) in {"applicable", "unknown"}]
-            facility = self.store.get(conn, "facility", facility_id) or self.store.get(conn, "survey", facility_id) or {}
+            with span("rag.alias_catalog") as trace:
+                current = [document for _, version in context["source_snapshot"]
+                           if (document := self.store.get(conn, "knowledge_version", version))
+                           and document["facility_id"] == facility_id and freshness(document) in {"applicable", "unknown"}]
+                facility = self.store.get(conn, "facility", facility_id) or self.store.get(conn, "survey", facility_id) or {}
+                trace.mark(candidates=len(current))
         bridge = documented_alias(question, hits, current, facility.get("title", ""))
         if bridge is None:
             return options
@@ -636,6 +640,17 @@ class KnowledgeService:
         return bridged or options
 
     def search(self, facility_id, query, as_of=None, limit=3, *, method="hybrid", required_query=None,
+               include_source_snapshot=False, answer_question=""):
+        with span("rag.search", method=method) as trace:
+            result = self._search(facility_id, query, as_of, limit, method=method, required_query=required_query,
+                                  include_source_snapshot=include_source_snapshot, answer_question=answer_question)
+            trace.mark("held" if not result["results"] else "fallback" if result.get("embedding_status") in
+                       {"warming", "unavailable", "query_failed"} else "ok", candidates=len(result["results"]),
+                       search_method=result["search_method"], embedding_status=result.get("embedding_status"),
+                       reason="no_candidates" if not result["results"] else None)
+            return result
+
+    def _search(self, facility_id, query, as_of=None, limit=3, *, method="hybrid", required_query=None,
                include_source_snapshot=False, answer_question=""):
         if not isinstance(query, str) or not query.strip() or len(query) > 2000 or type(limit) is not int or not 1 <= limit <= 5:
             raise ServiceError(422, "検索文は1〜2000文字、取得件数は1〜5件にしてください")
@@ -732,7 +747,8 @@ class KnowledgeService:
             notices.append("この条件で案内に使える資料が見つかりません。推測で案内しません。")
         return {"facility_id": facility_id, "query": query, "as_of": day, "results": selected, "notices": notices,
                 **({"source_snapshot": self._source_snapshot(sources), "scope_query": scope_query,
-                    "statement_conflicts": statement_conflicts}
+                   "statement_conflicts": statement_conflicts,
+                    "searchable_documents": sum(state in ("applicable", "unknown") for state in statuses.values())}
                    if include_source_snapshot else {}),
                 **metadata, "keywords": terms,
                 "availability": availability, "excluded_counts": excluded_counts, "conflicts": conflicts,

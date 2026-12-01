@@ -13,6 +13,8 @@ x-rdp-image: &rdp-image
     RDP_SEMANTIC_TOPICS: ${RDP_COMPOSE_SEMANTIC_TOPICS:-false}
     RDP_SEMANTIC_TOPIC_JUDGE: ${RDP_COMPOSE_SEMANTIC_TOPIC_JUDGE:-embedding}
     RDP_JOB_WORKER: external
+    RDP_OPS_ENABLED: ${RDP_OPS_ENABLED:-false}
+    RDP_OPS_RETENTION_DAYS: ${RDP_OPS_RETENTION_DAYS:-14}
   secrets:
     - db_password
   security_opt:

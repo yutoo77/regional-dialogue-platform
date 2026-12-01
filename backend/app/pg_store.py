@@ -111,6 +111,13 @@ class PostgresStore:
             yield conn
 
     @contextmanager
+    def diagnostic_write(self):
+        with self._pool.connection(timeout=.35) as conn, conn.transaction():
+            conn.execute("SET LOCAL statement_timeout = 600")
+            conn.execute("SET LOCAL lock_timeout = 250")
+            yield conn
+
+    @contextmanager
     def embedding_slot(self, *, foreground=False):
         """Share a non-blocking model slot between API and independent Worker."""
         try:

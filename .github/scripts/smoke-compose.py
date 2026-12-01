@@ -62,6 +62,8 @@ def check(project, origin):
     assert b'id="root"' in visitor.request("/visit")
     assert b'id="root"' in staff.request("/admin/results")
     visitor.request("/api/surveys", status=401)
+    if health.get("ops_available"):
+        visitor.request("/api/ops", status=401)
 
     session = staff.request("/api/auth/login", bootstrap(project))
     assert session["account"]["role"] == "admin"
@@ -102,6 +104,16 @@ def check(project, origin):
         assert candidate["evidence"]
         for evidence in candidate["evidence"]:
             assert evidence["quote"] and evidence["quote"] in visitor_messages[evidence["message_id"]]
+    if health.get("ops_available"):
+        overview = staff.request("/api/ops" + query)
+        assert overview["scope"]["survey_id"] == survey and overview["data_mode"] == "demo"
+        assert overview["coverage"]["spans"] and overview["worker"]["state"] == "recent"
+        assert overview["usage"]["requests"] == 0 and overview["usage"]["estimate_usd"] is None
+        turn = next(row for row in overview["traces"] if row["name"] == "turn.request")
+        detail = staff.request("/api/ops/traces/" + turn["trace_id"] + query)
+        assert any(row["name"] == "turn.reply" for row in detail["spans"])
+        assert not any(text in json.dumps(detail, ensure_ascii=False) for text in fixture["messages"])
+        print("Compose operations verified: survey scope, administrator access, worker heartbeat and content-free trace.")
     print("Compose demo verified: Caddy, PostgreSQL, staff login, guest turns, independent job and two source-matched opinions.")
 
 

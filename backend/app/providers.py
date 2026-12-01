@@ -45,6 +45,7 @@ from .prompts import (
 )
 from .structured import require_explicit_fields, strict_output_schema
 from .usage import RequestAllowance, UsageLimitError
+from .telemetry import provider_call
 from .model_policy import (MODEL_POLICIES, POLICY_CHECKED_AT, PRICING_SOURCE, VISITOR_DIALOGUE_MODELS,
                            VISITOR_REASONING_EFFORTS)
 
@@ -593,15 +594,22 @@ class LLMProvider:
                    "started_at": datetime.now(timezone.utc).isoformat()}
         # The hook performs approval and budget checks. A denial must never send HTTP.
         if self.before_request is not None:
-            self.before_request({**context, "request": deepcopy(body)})
+            try:
+                self.before_request({**context, "request": deepcopy(body)})
+            except Exception:
+                provider_call(context, state="denied", reason="approval_denied")
+                raise
+        reserved = None
         if self.allowance is not None:
             try:
-                self.allowance.reserve({**context, "request": body})
-            except (UsageLimitError, sqlite3.Error):
+                reserved = self.allowance.reserve({**context, "request": body})
+            except (UsageLimitError, sqlite3.Error) as error:
+                provider_call(context, state="denied", reason="budget_denied" if isinstance(error, UsageLimitError) else "ledger_unavailable")
                 raise ProviderError("AI利用回数または費用上限を確認してください。この要求は送信していません。") from None
         self._emit("started", context, request=deepcopy(body))
         started = perf_counter()
         error_kind = "connection_or_validation"
+        status = None
         recorded_usage, returned_model = None, None
         try:
             response = httpx.post(
@@ -611,6 +619,7 @@ class LLMProvider:
                 timeout=timeout,
                 follow_redirects=False,
             )
+            status = response.status_code
             try:
                 raw = response.json(parse_constant=reject_nonfinite_json)
             except ValueError:
@@ -656,13 +665,20 @@ class LLMProvider:
                                    error_kind=None, elapsed_ms=round((perf_counter()-started)*1000, 3))
             self._emit("completed", context, result=result, returned_model=data.get("model"),
                        usage=data.get("usage"), elapsed_ms=round((perf_counter()-started)*1000, 3))
+            provider_call(context, state="succeeded", usage=recorded_usage, status=status, reserved=reserved,
+                          elapsed_ms=(perf_counter()-started)*1000)
             return result
         except ProviderError:
+            provider_call(context, state="failed", usage=recorded_usage, status=status, reserved=reserved,
+                          reason="rate_limit" if status == 429 else error_kind, elapsed_ms=(perf_counter()-started)*1000)
             self._record_execution(context, "failed", usage=recorded_usage, returned_model=returned_model,
                                    error_kind=error_kind, elapsed_ms=round((perf_counter()-started)*1000, 3))
             self._emit("error", context, error_kind=error_kind, elapsed_ms=round((perf_counter()-started)*1000, 3))
             raise
         except (httpx.HTTPError, httpx.InvalidURL, ValidationError, ValueError, KeyError, IndexError, TypeError) as error:
+            provider_call(context, state="failed", usage=recorded_usage, status=status, reserved=reserved,
+                          reason="timeout" if isinstance(error, httpx.TimeoutException) else error_kind,
+                          elapsed_ms=(perf_counter()-started)*1000)
             self._record_execution(context, "failed", usage=recorded_usage, returned_model=returned_model,
                                    error_kind=error_kind, elapsed_ms=round((perf_counter()-started)*1000, 3))
             self._emit("error", context, error_kind=error_kind, error_type=type(error).__name__, elapsed_ms=round((perf_counter()-started)*1000, 3))

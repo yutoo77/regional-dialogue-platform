@@ -97,6 +97,9 @@ class InsightService:
                 "input_fingerprint": source["fingerprint"], "state": "queued", "attempts": 0,
                 "retryable": False, "error": None, "created_at": stamp(), "updated_at": stamp(),
                 "provider_info": self.metadata()}
+            from .telemetry import link
+            if parent := link():
+                job["ops_parent"] = parent
             self.store.put(conn, "job", job)
         return job
 
@@ -303,9 +306,13 @@ class InsightService:
             if source["fingerprint"] != job["input_fingerprint"]:
                 raise ValueError("source_changed")
             payload = self.payload(source)
-            initial_output = self.provider.summarize(payload) if payload["observations"] else {"claims": [], "topic_relations": []}
-            output = SummaryOutput.model_validate(initial_output).model_dump()
-            claims, rejected = self.validate(output, payload)
+            from .telemetry import span
+            with span("summary.generate", candidates=len(payload["observations"])):
+                initial_output = self.provider.summarize(payload) if payload["observations"] else {"claims": [], "topic_relations": []}
+            with span("summary.verify") as trace:
+                output = SummaryOutput.model_validate(initial_output).model_dump()
+                claims, rejected = self.validate(output, payload)
+                trace.mark("fallback" if rejected else "ok", confirmed=len(claims), count=len(rejected))
             if payload["observations"] and not claims:
                 raise ValueError("no_supported_claims")
             result = {"id": source["id"], "survey_id": job["survey_id"], "scope": source["scope"],
