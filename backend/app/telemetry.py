@@ -22,7 +22,7 @@ _labels = set("""route method reason search_method embedding_status evidence_sta
 _numbers = set("""candidates attempts citations confirmed queue_ms input_tokens output_tokens cached_tokens reasoning_tokens
     estimate_usd http_status reserved_usd count dropped_spans
     usage_observed estimate_observed""".split())
-_reasons = set("""no_evidence no_searchable_documents no_candidates unknown fallback search_failed search_unavailable source_changed
+_reasons = set("""no_evidence no_searchable_documents no_candidates unknown fallback search_failed search_unavailable source_changed summary_source_changed
     source_conflict question_unclear source_expired source_future live_state_unknown no_eligible_statements provider_unsupported
     generation_failed invalid_answer response_failed uncited_facility_claim claim_not_equivalent required_sentence_omitted
     assessed_sufficient assessment_unavailable assessment_failed invalid_assessment_quote retry_exhausted repeat_search
@@ -305,12 +305,16 @@ class Diagnostics:
         if subject:
             scope.append("left(encode(sha256(convert_to('rdp-ops/v1/' || jobs.conversation_id, 'UTF8')), 'hex'), 32)=%s")
             params.append(subject)
-        rows = conn.execute("""SELECT jobs.task, jobs.state, count(*) AS count,
+        rows = conn.execute("""SELECT jobs.task,
+                CASE WHEN jobs.body->>'skip_reason' = 'summary_source_changed' THEN 'skipped' ELSE jobs.state END AS state,
+                count(*) AS count,
                 min(jobs.updated_at) FILTER (WHERE jobs.state='queued') AS oldest_queued,
                 count(*) FILTER (WHERE jobs.state='queued' AND jobs.updated_at <= %s) AS overdue_count,
-                count(*) FILTER (WHERE jobs.state='failed' AND jobs.updated_at >= %s) AS recent_failed_count
+                count(*) FILTER (WHERE jobs.state='failed'
+                    AND jobs.body->>'skip_reason' IS DISTINCT FROM 'summary_source_changed'
+                    AND jobs.updated_at >= %s) AS recent_failed_count
                 FROM jobs JOIN surveys ON jobs.survey_id=surveys.id WHERE """ + " AND ".join(scope) +
-                " GROUP BY jobs.task, jobs.state ORDER BY jobs.task, jobs.state",
+                " GROUP BY 1, 2 ORDER BY 1, 2",
                 (datetime.fromtimestamp(as_of - 300, timezone.utc), datetime.fromtimestamp(since, timezone.utc), *params))
         return [{"task": row["task"], "state": row["state"], "count": row["count"],
                  "overdue_count": row["overdue_count"],

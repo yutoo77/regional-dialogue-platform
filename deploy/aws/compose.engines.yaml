@@ -1,0 +1,92 @@
+# Load after compose.host-services.yaml and compose.host-sockets.yaml.
+# Only the private model network carries HTTP; the app-facing path is a Unix socket.
+x-engine: &engine
+  platform: linux/amd64
+  profiles: [aws-model-engines]
+  restart: unless-stopped
+  networks: [model_engines]
+  security_opt:
+    - no-new-privileges:true
+  cap_drop: [ALL]
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  voicevox-proxy: &after-sockets
+    depends_on:
+      rdp-engine-sockets:
+        condition: service_healthy
+  embeddings-proxy: *after-sockets
+  worker-embeddings-proxy: *after-sockets
+
+  rdp-ollama:
+    <<: *engine
+    image: ${RDP_AWS_OLLAMA_IMAGE:?source deploy/aws/models.env}
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      HOME: /tmp
+      OLLAMA_HOST: "0.0.0.0:11434"
+      OLLAMA_MODELS: /models
+      OLLAMA_NO_CLOUD: "1"
+      OLLAMA_NOPRUNE: "1"
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_MAX_LOADED_MODELS: "1"
+    volumes:
+      - type: bind
+        source: ${RDP_AWS_STATE_DIR:-/var/lib/rdp-aws}/models/ollama
+        target: /models
+        read_only: true
+        bind:
+          create_host_path: false
+
+  rdp-voicevox:
+    <<: *engine
+    image: ${RDP_AWS_VOICEVOX_IMAGE:?source deploy/aws/models.env}
+    # The official entrypoint uses gosu. Start directly with the image's nonroot user.
+    user: user
+    entrypoint: ["/opt/voicevox_engine/run"]
+    environment:
+      VV_DISABLE_MUTABLE_API: "1"
+
+  rdp-engine-sockets:
+    <<: *engine
+    image: ${RDP_AWS_CADDY_IMAGE:?source deploy/aws/models.env}
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      XDG_DATA_HOME: /tmp
+      XDG_CONFIG_HOME: /tmp
+    configs:
+      - source: aws_caddy_engines
+        target: /etc/caddy/Caddyfile
+    volumes:
+      - type: bind
+        source: ${RDP_AWS_STATE_DIR:-/var/lib/rdp-aws}/sockets
+        target: /run/rdp-host-services
+        bind:
+          create_host_path: false
+    depends_on: [rdp-ollama, rdp-voicevox]
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          curl -fsS --max-time 4 --unix-socket /run/rdp-host-services/ollama.sock http://localhost/api/tags |
+          grep -Fq '"embeddinggemma:latest"' &&
+          curl -fsS --max-time 4 --unix-socket /run/rdp-host-services/voicevox.sock http://localhost/version >/dev/null
+      interval: 10s
+      timeout: 9s
+      retries: 9
+
+configs:
+  aws_caddy_engines:
+    file: ./deploy/aws/Caddyfile.engines
+
+networks:
+  model_engines:
+    internal: true

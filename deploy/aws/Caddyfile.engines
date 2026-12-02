@@ -1,0 +1,38 @@
+{
+	admin off
+	auto_https off
+}
+
+http://:11434 {
+	bind unix//run/rdp-host-services/ollama.sock|0660
+	@tags {
+		method GET
+		path /api/tags
+	}
+	@embed {
+		method POST
+		path /api/embed
+	}
+	route {
+		reverse_proxy @tags rdp-ollama:11434
+		reverse_proxy @embed rdp-ollama:11434
+		respond 404
+	}
+}
+
+http://:50021 {
+	bind unix//run/rdp-host-services/voicevox.sock|0660
+	@read {
+		method GET
+		path /version /speakers /speaker_info
+	}
+	@speak {
+		method POST
+		path /audio_query /synthesis
+	}
+	route {
+		reverse_proxy @read rdp-voicevox:50021
+		reverse_proxy @speak rdp-voicevox:50021
+		respond 404
+	}
+}

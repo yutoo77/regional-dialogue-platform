@@ -6,7 +6,13 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.app.grounded_guidance import UNAVAILABLE, default_statement_ids, uncited_facility_message
+from backend.app.grounded_guidance import (
+    UNAVAILABLE,
+    default_statement_ids,
+    documented_alias,
+    has_alias_quote,
+    uncited_facility_message,
+)
 from backend.app.main import create_app
 from backend.app.models import DialogueReply, FacilityAnswerPlan, SchemaProposal
 from backend.app.pg_store import PostgresStore
@@ -15,6 +21,22 @@ from backend.app.retrieval import EmbeddingUnavailable, OllamaEmbeddings
 from backend.app.service import Service
 from backend.tests.test_knowledge_workflow import ok, project, send, start
 from backend.tests.test_live_integrated_contract import live_transport, reply
+
+
+@pytest.mark.parametrize(("excerpt", "recognized"), [
+    ("「夜空デッキは休憩所の愛称です。", False),
+    ("夜空デッキ」は休憩所の愛称です。", False),
+    ("「夜空デッキ』は休憩所の愛称です。", False),
+    ("「夜景デッキ」は休憩所の愛称です。", False),
+    ("「夜空デッキ」は別施設の休憩所の愛称です。", True),
+])
+def test_documented_alias_rejects_malformed_unrelated_or_foreign_quotes(excerpt, recognized):
+    question = "夜空デッキは何時まで使えますか？"
+    source = {"id": "source", "content": excerpt}
+    hit = {"document_id": source["id"], "excerpt_start": 0, "excerpt": excerpt, "freshness": "applicable"}
+    assert documented_alias(question, [hit], [source], "青波科学館") is None
+    # Quote detection only identifies an assessor's mention. Scope is checked at resolution.
+    assert has_alias_quote(question, [hit]) is recognized
 
 
 @pytest.mark.parametrize(("text", "generated", "intents"), [

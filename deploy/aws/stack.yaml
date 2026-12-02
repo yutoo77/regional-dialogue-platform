@@ -1,0 +1,206 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: RDP private deployment pilot accessed through AWS Systems Manager
+
+Parameters:
+  AmazonLinuxAmi:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+    AllowedValues:
+      - /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+    Description: Amazon Linux 2023 standard x86_64 AMI parameter
+  PilotAvailabilityZone:
+    Type: String
+    AllowedPattern: '^ap-northeast-1[a-z]$'
+    Description: Tokyo Availability Zone confirmed to offer the pilot instance type
+  PilotInstanceType:
+    Type: String
+    Default: m7i-flex.large
+    AllowedValues: [m7i-flex.large, m7i.xlarge]
+    Description: Use m7i-flex.large when the account is on the Free plan
+
+Resources:
+  PilotVpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.88.0.0/24
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags:
+        - Key: Name
+          Value: !Sub '${AWS::StackName}-vpc'
+
+  PilotSubnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref PilotVpc
+      AvailabilityZone: !Ref PilotAvailabilityZone
+      CidrBlock: 10.88.0.0/26
+      MapPublicIpOnLaunch: false
+      Tags:
+        - Key: Name
+          Value: !Sub '${AWS::StackName}-subnet'
+
+  InternetGateway:
+    Type: AWS::EC2::InternetGateway
+    Properties:
+      Tags:
+        - Key: Name
+          Value: !Sub '${AWS::StackName}-igw'
+
+  VpcGatewayAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      VpcId: !Ref PilotVpc
+      InternetGatewayId: !Ref InternetGateway
+
+  EgressRouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref PilotVpc
+      Tags:
+        - Key: Name
+          Value: !Sub '${AWS::StackName}-egress'
+
+  InternetRoute:
+    Type: AWS::EC2::Route
+    DependsOn: VpcGatewayAttachment
+    Properties:
+      RouteTableId: !Ref EgressRouteTable
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref InternetGateway
+
+  SubnetRouteAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      RouteTableId: !Ref EgressRouteTable
+      SubnetId: !Ref PilotSubnet
+
+  PilotSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: RDP pilot outbound HTTPS for SSM, updates, models and inference
+      VpcId: !Ref PilotVpc
+      SecurityGroupIngress: []
+      SecurityGroupEgress:
+        - Description: Outbound HTTPS
+          IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          CidrIp: 0.0.0.0/0
+
+  PilotHttpsSession:
+    Type: AWS::SSM::Document
+    Properties:
+      Name: !Sub '${AWS::StackName}-https'
+      DocumentType: Session
+      DocumentFormat: YAML
+      Content:
+        schemaVersion: '1.0'
+        description: Forward the local HTTPS port to the pilot host loopback
+        sessionType: Port
+        parameters:
+          localPortNumber:
+            type: String
+            default: '8066'
+            allowedPattern: '^8066$'
+        properties:
+          portNumber: '8066'
+          localPortNumber: '{{ localPortNumber }}'
+          type: LocalPortForwarding
+
+  PilotShellSession:
+    Type: AWS::SSM::Document
+    Properties:
+      Name: !Sub '${AWS::StackName}-shell'
+      DocumentType: Session
+      DocumentFormat: YAML
+      Content:
+        schemaVersion: '1.0'
+        description: Operator shell on the dedicated RDP pilot instance
+        sessionType: Standard_Stream
+        inputs:
+          runAsEnabled: false
+          idleSessionTimeout: '20'
+          maxSessionDuration: '60'
+
+  PilotInstance:
+    Type: AWS::EC2::Instance
+    DependsOn:
+      - InternetRoute
+      - SubnetRouteAssociation
+    Properties:
+      ImageId: !Ref AmazonLinuxAmi
+      InstanceType: !Ref PilotInstanceType
+      IamInstanceProfile: rdp-aws-pilot-host
+      InstanceInitiatedShutdownBehavior: stop
+      MetadataOptions:
+        HttpEndpoint: enabled
+        HttpTokens: required
+        HttpPutResponseHopLimit: 1
+        HttpProtocolIpv6: disabled
+        InstanceMetadataTags: disabled
+      NetworkInterfaces:
+        - AssociatePublicIpAddress: true
+          DeleteOnTermination: true
+          DeviceIndex: '0'
+          GroupSet:
+            - !Ref PilotSecurityGroup
+          SubnetId: !Ref PilotSubnet
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs:
+            Encrypted: true
+            DeleteOnTermination: true
+            VolumeSize: 50
+            VolumeType: gp3
+      PropagateTagsToVolumeOnCreation: true
+      Tags:
+        - Key: Name
+          Value: !Sub '${AWS::StackName}-host'
+      UserData:
+        Fn::Base64: |
+          #!/usr/bin/env bash
+          set -euo pipefail
+          deadline=$(date -u -d '+24 hours' '+%Y-%m-%d %H:%M:%S UTC')
+          cat >/etc/systemd/system/rdp-pilot-expiry.service <<'UNIT'
+          [Unit]
+          Description=Stop the RDP pilot at its initial run deadline
+
+          [Service]
+          Type=oneshot
+          ExecStart=/usr/bin/systemctl --no-block poweroff
+          UNIT
+          cat >/etc/systemd/system/rdp-pilot-expiry.timer <<UNIT
+          [Unit]
+          Description=RDP pilot 24-hour run deadline
+
+          [Timer]
+          OnCalendar=$deadline
+          AccuracySec=1s
+          Persistent=true
+
+          [Install]
+          WantedBy=timers.target
+          UNIT
+          systemctl daemon-reload
+          systemctl enable --now rdp-pilot-expiry.timer
+          systemctl enable --now amazon-ssm-agent
+          dnf install -y docker socat python3.12
+          systemctl enable --now docker
+
+Outputs:
+  InstanceId:
+    Value: !Ref PilotInstance
+    Description: Target for Systems Manager commands and port forwarding
+  ArtifactBucket:
+    Value: !Sub 'rdp-aws-pilot-${AWS::AccountId}-${AWS::Region}'
+    Description: Private S3 bucket prepared by the IAM bootstrap stack
+  HttpsSessionDocument:
+    Value: !Ref PilotHttpsSession
+    Description: Session Manager document fixed to the host loopback HTTPS port
+  ShellSessionDocument:
+    Value: !Ref PilotShellSession
+    Description: Session Manager operator shell document for this pilot
+  ApplicationPort:
+    Value: '8066'
+    Description: Host loopback HTTPS port used by the RDP Compose stack

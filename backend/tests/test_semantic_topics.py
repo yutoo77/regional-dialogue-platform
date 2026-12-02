@@ -54,8 +54,8 @@ def start(service, label, **fields):
     return service.start_project({"title": label, "purpose": "展示の来訪体験", **fields})
 
 
-def read_themes(store, survey_id, schema_id=None):
-    return [item for item in ThemeService(store).view(survey_id, "demo_fixture", schema_id)["themes"]
+def read_themes(store, survey_id, schema_id=None, *, origin="demo_fixture"):
+    return [item for item in ThemeService(store).view(survey_id, origin, schema_id)["themes"]
             if item["method"] == EMBEDDING_METHOD]
 
 
@@ -109,11 +109,12 @@ def test_semantic_adjudication_checks_fresh_evidence_and_preserves_staff_choices
         foreign = start(service, "架空の別施設")
         first = "予約図書を受け取る棚の番号が大きく、読みやすかったです。"
         second = "予約した本を取る所で、棚の数字がなかなか見つからなかったです。"
-        first_opinion = saved_opinion(service, survey["id"], "first", first, "appreciation", category="案内")
-        saved_opinion(service, foreign["id"], "foreign", second, category="案内")
-        second_opinion = saved_opinion(service, survey["id"], "second", second, category="その他")
+        first_opinion = saved_opinion(service, survey["id"], "first", first, "appreciation", category="案内", origin="llm")
+        saved_opinion(service, foreign["id"], "foreign", second, category="案内", origin="llm")
+        second_opinion = saved_opinion(service, survey["id"], "second", second, category="その他", origin="llm")
 
         class Judge:
+            origin = "llm"
             calls = 0
 
             def task_metadata(self, task):
@@ -138,7 +139,7 @@ def test_semantic_adjudication_checks_fresh_evidence_and_preserves_staff_choices
                         "relation": "same_issue", "label": "予約本の棚番号"}
 
         judge = Judge()
-        ops = Diagnostics(store, data_mode="demo")
+        ops = Diagnostics(store, data_mode="llm")
         indexer = SemanticTopics(store, FixtureEncoder(), judge)
         indexer.ops = ops
         for _ in range(3):
@@ -152,7 +153,7 @@ def test_semantic_adjudication_checks_fresh_evidence_and_preserves_staff_choices
             assert spans[name]["parent_id"] == root["span_id"]
             assert spans[name]["trace_id"] == root["trace_id"]
         assert all(row["survey_id"] == survey["id"] and row["subject"] == subject for row in spans.values())
-        usage_scope = dict(hours=24, data_mode="demo", worker_mode="external", view="usage")
+        usage_scope = dict(hours=24, data_mode="llm", worker_mode="external", view="usage")
         for survey_filter, subject_filter in ((None, None), (survey["id"], None), (survey["id"], subject)):
             report = read_overview(ops, facility, survey=survey_filter, subject=subject_filter, **usage_scope)
             assert report["usage"]["requests"] == 1 and report["usage"]["reserved_usd"] == .01
@@ -167,22 +168,59 @@ def test_semantic_adjudication_checks_fresh_evidence_and_preserves_staff_choices
             attempt, = store.select(conn, "theme_assessment", survey_id=survey["id"])
             assert attempt["state"] == ("linked" if outcome == "link" else outcome)
         if outcome == "stale":
-            assert read_themes(store, survey["id"]) == []
+            assert read_themes(store, survey["id"], origin="llm") == []
             return
         if outcome == "invalid_target":
-            assert read_themes(store, survey["id"]) == []
+            assert read_themes(store, survey["id"], origin="llm") == []
             assert indexer.step() == 0 and judge.calls == 1
             return
-        topic, = read_themes(store, survey["id"])
+        topic, = read_themes(store, survey["id"], origin="llm")
         assert topic["label"] == "予約本の棚番号"
         assert set(topic["comparison"]["sentiments"]) == {"positive", "negative"}
         assert {item["evidence"][0]["quote"] for item in topic["observations"]} == {first, second}
         ThemeService(store).update(topic["id"], {"expected_revision": topic["revision"], "label": "職員の棚番号ラベル",
-            "excluded_ids": ["second"], "scope": {"survey_id": survey["id"], "origin": "demo_fixture", "schema_id": None}})
-        saved_opinion(service, survey["id"], "third", second, category="その他")
+            "excluded_ids": ["second"], "scope": {"survey_id": survey["id"], "origin": "llm", "schema_id": None}})
+        saved_opinion(service, survey["id"], "third", second, category="その他", origin="llm")
         assert indexer.step() == 1 and judge.calls == 1
-        adjusted, = read_themes(store, survey["id"])
+        adjusted, = read_themes(store, survey["id"], origin="llm")
         assert adjusted["label"] == "職員の棚番号ラベル" and adjusted["member_ids"] == ["first"]
+    finally:
+        store.close()
+
+
+def test_real_semantic_judge_only_receives_live_observations(postgres_dsn):
+    store = PostgresStore(postgres_dsn)
+    try:
+        service = Service(store, DemoProvider())
+        survey = start(service, "架空の科学館")
+        for origin in ("demo_fixture", "legacy_synthetic", "llm"):
+            saved_opinion(service, survey["id"], f"{origin}-first", PRAISE, "appreciation", origin=origin)
+            saved_opinion(service, survey["id"], f"{origin}-second", PROBLEM, origin=origin)
+
+        class Judge:
+            origin = "llm"
+            calls = 0
+
+            def task_metadata(self, task):
+                assert task == "semantic_group"
+                return {"model": "test-model", "reasoning_effort": "medium"}
+
+            def assess_semantic_topic(self, payload):
+                self.calls += 1
+                assert payload["incoming"]["id"] == "llm-second"
+                option, = payload["options"]
+                assert option["id"] == "llm-first"
+                return {"target_id": option["id"], "relation": "same_issue", "label": "出口の案内"}
+
+        judge = Judge()
+        drain(SemanticTopics(store, FixtureEncoder(), judge))
+        assert judge.calls == 1
+        with store.connection() as conn:
+            relations = {row["scope"]["origin"]: row for row in store.select(conn, "theme_relation", survey_id=survey["id"])}
+        for origin in ("demo_fixture", "legacy_synthetic", "llm"):
+            topic, = read_themes(store, survey["id"], origin=origin)
+            assert set(topic["member_ids"]) == {f"{origin}-first", f"{origin}-second"}
+            assert ("adjudication" in relations[origin]) == (origin == "llm")
     finally:
         store.close()
 

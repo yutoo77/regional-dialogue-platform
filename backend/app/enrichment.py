@@ -20,12 +20,17 @@ from .themes import ThemeService, VERSION as THEME_VERSION, digest, stamp
 
 VERSION = "grounded-insight-v3"
 DISPLAY_DERIVED_KEYS = frozenset({"information_type", "information_type_basis", "aggregation_exclusion_reason"})
+SUMMARY_SOURCE_CHANGED = "summary_source_changed"
 
 
 class InsightRequest(StrictModel):
     survey_id: str
     origin: str | None = None
     schema_id: str | None = None
+
+
+class SummarySourceChanged(RuntimeError):
+    """The evidence for a job's input is no longer current."""
 
 
 class InsightService:
@@ -94,7 +99,8 @@ class InsightService:
             if previous:
                 return previous
             job = {"id": job_id, "task": "summary", **source["scope"], "scope": source["scope"],
-                "input_fingerprint": source["fingerprint"], "state": "queued", "attempts": 0,
+                "input_fingerprint": source["fingerprint"], "source_data_fingerprint": source["source_data_fingerprint"],
+                "state": "queued", "attempts": 0,
                 "retryable": False, "error": None, "created_at": stamp(), "updated_at": stamp(),
                 "provider_info": self.metadata()}
             from .telemetry import link
@@ -304,7 +310,9 @@ class InsightService:
             initial_output = None
             source = self.snapshot(**job["scope"])
             if source["fingerprint"] != job["input_fingerprint"]:
-                raise ValueError("source_changed")
+                if (input_data := job.get("source_data_fingerprint")) and input_data != source["source_data_fingerprint"]:
+                    raise SummarySourceChanged
+                raise ValueError("summary_input_changed")
             payload = self.payload(source)
             from .telemetry import span
             with span("summary.generate", candidates=len(payload["observations"])):
@@ -332,20 +340,29 @@ class InsightService:
                 owned = self.store.get(conn, "job", job_id)
                 if not owns_running_job(owned, job["run_token"]):
                     return owned
-                if self.snapshot(**job["scope"], conn=conn)["fingerprint"] != source["fingerprint"]:
-                    raise ValueError("source_changed")
+                current = self.snapshot(**job["scope"], conn=conn)
+                if current["fingerprint"] != source["fingerprint"]:
+                    if current["source_data_fingerprint"] != source["source_data_fingerprint"]:
+                        raise SummarySourceChanged
+                    raise ValueError("summary_input_changed")
                 self.store.put(conn, "insight", result)
                 self.store.put(conn, "insight_revision", {**deepcopy(result), "id": job_id})
                 owned.update(state="succeeded", updated_at=stamp(), retryable=False, error=None,
                              postprocessing_status="pending", processing_notice="文章は保存済みです。関連する話題への反映は別に進めています。")
                 self.store.put(conn, "job", owned)
             return self.replay_relations(job_id)
-        except Exception:
+        except Exception as error:
             with self.store.transaction() as conn:
                 owned = self.store.get(conn, "job", job_id)
                 if owns_running_job(owned, job["run_token"]):
-                    owned.update(state="failed", retryable=owned["attempts"] < 3, updated_at=stamp(),
-                        error="文章の整理を完了できませんでした。原文と件数は保存済みです。自動の再送は行っていません。")
+                    if isinstance(error, SummarySourceChanged):
+                        # Keep the durable job contract. Operations screens
+                        # distinguish this terminal state from a failure.
+                        owned.update(state="failed", retryable=False, updated_at=stamp(), error=None,
+                                     skip_reason=SUMMARY_SOURCE_CHANGED)
+                    else:
+                        owned.update(state="failed", retryable=owned["attempts"] < 3, updated_at=stamp(),
+                            error="文章の整理を完了できませんでした。原文と件数は保存済みです。自動の再送は行っていません。")
                     self.store.put(conn, "job", owned)
                     if initial_output is not None:
                         self.store.put(conn, "insight_attempt", {"id": job_id + "_" + str(owned["attempts"]),

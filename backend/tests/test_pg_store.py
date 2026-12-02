@@ -1,6 +1,7 @@
 import os
 import threading
 from concurrent.futures import ThreadPoolExecutor
+from time import time
 
 import psycopg
 import pytest
@@ -10,6 +11,7 @@ from backend.app.fixtures import FIXTURES
 from backend.app.insights import InsightsService
 from backend.app.knowledge import KnowledgeService
 from backend.app.models import SummaryOutput
+from backend.app.ops_current import current_jobs
 from backend.app.pg_store import PostgresStore
 from backend.app.providers import DemoProvider
 from backend.app.results import ResultsService
@@ -37,6 +39,49 @@ def collected(service, survey, index=0):
     for position, text in enumerate(FIXTURES[index]["messages"]):
         conversation = service.add_message(conversation["id"], text, f"fixture-{position}")
     return service.finish(conversation["id"])
+
+
+def test_parallel_conversations_only_generate_the_current_summary(pg_store, monkeypatch):
+    monkeypatch.setenv("RDP_OPS_ENABLED", "true")
+    service, survey = project(pg_store, theme_profile="legacy_park")
+    summary_inputs = []
+    original = service.provider.summarize
+
+    def summarize(payload):
+        summary_inputs.append(payload["coverage"]["eligible"])
+        return original(payload)
+
+    monkeypatch.setattr(service.provider, "summarize", summarize)
+
+    conversation_ids = []
+    for _ in range(6):
+        conversation = service.create_conversation(survey["id"])
+        service.add_message(conversation["id"], FIXTURES[0]["messages"][0], "fixture")
+        conversation_ids.append(conversation["id"])
+
+    with ThreadPoolExecutor(max_workers=6) as visitors:
+        extraction_ids = [closed["processing_job_id"] for closed in visitors.map(service.close, conversation_ids)]
+    assert set(service.pending_job_ids()) == set(extraction_ids)
+    for job_id in service.pending_job_ids():
+        assert service.run_job(job_id)["state"] == "succeeded"
+    summary_ids = service.pending_job_ids()
+    assert len(summary_ids) == 6
+    summaries = [service.run_job(job_id) for job_id in summary_ids]
+    assert sum(job["state"] == "succeeded" for job in summaries) == 1
+    skipped = [job for job in summaries if job.get("skip_reason") == "summary_source_changed"]
+    assert len(skipped) == 5 and all(not job["retryable"] for job in skipped)
+    assert summary_inputs == [ResultsService(pg_store).summary(survey["id"])["counts"]["included"]]
+
+    facility_id, survey_id, as_of = survey["facility_id"], survey["id"], time()
+    with pg_store.connection() as conn:
+        traces = conn.execute("""SELECT name, outcome, attributes::jsonb AS attributes FROM rdp_ops_spans
+                              WHERE survey_id=%s""", (survey_id,)).fetchall()
+        assert sum(row["name"] == "summary.generate" for row in traces) == 1
+        assert sum(row["name"] == "worker.job" and row["outcome"] == "skipped"
+                   and row["attributes"].get("reason") == "summary_source_changed" for row in traces) == 5
+        assert current_jobs(conn, facility_id, as_of, enabled=True, survey=survey_id)["total"] == 0
+        queue = service.ops.queue(conn, facility_id, as_of - 60, as_of, survey=survey_id)
+        assert {row["state"]: row["count"] for row in queue if row["task"] == "summary"} == {"skipped": 5, "succeeded": 1}
 
 
 def test_worker_only_abandons_idle_visitor_conversations_without_live_work(pg_store, monkeypatch):
