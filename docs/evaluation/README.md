@@ -23,6 +23,8 @@ python scripts/verify-published-evidence.py
 | [対話品質・案内の根拠確認](final-quality-2026-11-30/README.md) | 固定出力に対する根拠検査の再検査と、実モデルを使った統合試行。 |
 | [対話方針の比較](character-naturalness-2026-11-30/README.md) | Character v4と候補方式を、各3会話・5発言で比較。 |
 | [CPU音声認識](stt-cpu-final.md) · [GPU音声認識](stt-gpu-final.md) | 合成音声によるモデル・計算方式の比較。CERと準備済みモデルの処理時間。 |
+| [リアルタイム音声対話の技術検証](realtime-voice-research.md) | 方式ごとの発話・案内・再生比較と、通常機能への採用判断。 |
+| [AWSの非公開運用試験](../../deploy/aws/validation.md#aws東京での非公開運用試験) | HTTPSからWorker、実AI、音声、S3による復元までの観測結果。 |
 | [画面と撮影条件](../screenshots/README.md) | 架空データによる模擬AIの操作例と、実モデル試行の保存結果。 |
 
 公開資料は架空データの会話、実験条件、測定値、失敗例からなる抄録です。チェックサムは公開した資料と評価ケースの内容を照合します。私有の開発履歴では実行識別子や台帳を含む原ログと、過去のGitオブジェクトに対する検査を保管しています。公開版の試験は現在のファイルだけで実行できます。

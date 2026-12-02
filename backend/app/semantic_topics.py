@@ -134,7 +134,7 @@ class SemanticTopics:
     def __init__(self, store, encoder, judge=None):
         self.store = store
         self.encoder = encoder
-        self.judge = judge
+        self.judge = judge if getattr(judge, "origin", None) == "llm" else None
         self.ops = None
 
     @classmethod
@@ -199,7 +199,7 @@ class SemanticTopics:
                    for vector in vectors):
                 return 0
         encoded = iter(vectors)
-        saved = []
+        saved, rows_to_judge = [], []
         with self.store.transaction() as conn:
             actual_identity = self.store.topic_embedding_identity(conn)
             if actual_identity not in (current_identity, identity):
@@ -211,15 +211,17 @@ class SemanticTopics:
                     blob = vector_format.pack(*next(encoded))
                 if self.store.save_topic_embedding(conn, row, identity, fingerprint, blob) and blob is not None:
                     saved.append(row)
-            if not self.judge:
-                for row in saved:
-                    self._link(conn, row, identity, vector_format)
-        if self.judge:
             for row in saved:
-                from .telemetry import span
-                with span("semantic.judge", sink=self.ops, facility=row.get("facility_id"),
-                          subject=row.get("ops_conversation"), survey=row["survey_id"]):
-                    self._judge_link(row, identity, vector_format)
+                # The shared queue can still hold demo and archived observations.
+                if self.judge and row["origin"] == self.judge.origin:
+                    rows_to_judge.append(row)
+                else:
+                    self._link(conn, row, identity, vector_format)
+        for row in rows_to_judge:
+            from .telemetry import span
+            with span("semantic.judge", sink=self.ops, facility=row.get("facility_id"),
+                      subject=row.get("ops_conversation"), survey=row["survey_id"]):
+                self._judge_link(row, identity, vector_format)
         return len(saved)
 
     def _ranked(self, conn, row, identity, vector_format, *, lexical_gates):

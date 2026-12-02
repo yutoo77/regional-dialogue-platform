@@ -165,7 +165,8 @@ def test_source_change_during_generation_discards_publication_without_auto_retry
 
     provider.after_generation = edit_source
     failed = service.run_job(job["id"])
-    assert failed["state"] == "failed"
+    assert failed["state"] == "failed" and not failed["retryable"]
+    assert failed["skip_reason"] == "summary_source_changed"
     assert not insights.view(survey["id"])["claims"]
     with store.connection() as conn:
         assert not store.select(conn, "insight", survey_id=survey["id"])
@@ -180,7 +181,24 @@ def test_config_changed_after_enqueue_fails_before_model_call(saved_voices, monk
     job = insights.enqueue(survey["id"])
     previous = provider.task_metadata
     monkeypatch.setattr(provider, "task_metadata", lambda task: {**previous(task), "prompt_version": "different-version"})
-    assert service.run_job(job["id"])["state"] == "failed"
+    failed = service.run_job(job["id"])
+    assert failed["state"] == "failed" and "skip_reason" not in failed
+    assert provider.calls == 0
+
+
+def test_legacy_job_without_evidence_fingerprint_keeps_unclassified_failure(saved_voices):
+    store, service, provider, survey, _ = saved_voices
+    job = InsightService(store, provider).enqueue(survey["id"])
+    with store.transaction() as conn:
+        job.pop("source_data_fingerprint")
+        store.put(conn, "job", job)
+        candidate = store.select(conn, "candidate", survey_id=survey["id"])[0]
+        candidate["revision"] += 1
+        store.put(conn, "candidate", candidate)
+
+    result = service.run_job(job["id"])
+    assert result["state"] == "failed" and result["retryable"]
+    assert "skip_reason" not in result
     assert provider.calls == 0
 
 

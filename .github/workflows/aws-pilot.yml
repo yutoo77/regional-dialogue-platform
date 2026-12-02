@@ -1,0 +1,52 @@
+name: AWS pilot configuration checks
+on:
+  push:
+    paths:
+      - 'deploy/aws/**'
+      - 'compose*.yaml'
+      - '.github/workflows/aws-pilot.yml'
+  pull_request:
+    paths:
+      - 'deploy/aws/**'
+      - 'compose*.yaml'
+      - '.github/workflows/aws-pilot.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  configuration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check CloudFormation and local scripts
+        run: |
+          python -m venv "$RUNNER_TEMP/rdp-cfn"
+          "$RUNNER_TEMP/rdp-cfn/bin/pip" install cfn-lint==1.61.0
+          "$RUNNER_TEMP/rdp-cfn/bin/cfn-lint" -r ap-northeast-1 -t deploy/aws/pilot-access.yaml deploy/aws/stack.yaml
+          for script in deploy/aws/*.sh; do bash -n "$script"; done
+          python -m py_compile deploy/aws/exercise.py
+      - name: Check HTTPS and model Compose profiles
+        run: |
+          export RDP_AWS_STATE_DIR="$RUNNER_TEMP/rdp-aws-fixture"
+          export RDP_AWS_PROJECT=rdp-aws-ci
+          bash deploy/aws/rdp.sh init
+          bash deploy/aws/rdp.sh compose demo config --quiet
+          RDP_AWS_LOCAL_ENGINES=1 RDP_AWS_SPEECH=1 bash deploy/aws/rdp.sh compose demo config --quiet
+          umask 077
+          printf '%s\n' 'LLM_USAGE_PATH=/var/lib/rdp/usage/requests.sqlite3' >"$RDP_AWS_STATE_DIR/real-ai.env"
+          mkdir "$RDP_AWS_STATE_DIR/usage"
+          touch "$RDP_AWS_STATE_DIR/usage/requests.sqlite3"
+          bash deploy/aws/rdp.sh compose real-off config --quiet
+          export RDP_AWS_PROJECT=rdp-restore-ci
+          export RDP_AWS_STATE_DIR="$RUNNER_TEMP/rdp-restore-fixture"
+          export RDP_AWS_PORT=18066
+          bash deploy/aws/rdp.sh init
+          bash deploy/aws/rdp.sh compose demo config --quiet
+          if bash deploy/aws/rdp.sh compose real config --quiet; then exit 1; fi

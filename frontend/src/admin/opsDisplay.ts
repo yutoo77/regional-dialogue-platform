@@ -14,6 +14,7 @@ export const tasks: Record<string, string> = { extract: '意見抽出', extracti
   guidance: '施設案内', topics: '話題の整理', knowledge_assess: '根拠判定', semantic_group: '関連話題の判定' };
 export const reasons: Record<string, string> = { no_evidence: '案内の根拠なし', no_candidates: '検索候補なし',
   no_searchable_documents: '使える案内資料なし', source_expired: '資料の期限切れ', source_changed: '資料が更新された',
+  summary_source_changed: '要約の根拠が更新された',
   question_unclear: '追加確認が必要', source_conflict: '資料の記載が不一致', budget_denied: '利用上限',
   timeout: '時間切れ', rate_limit: '接続の混雑', connection_failed: '接続に失敗', connection_timed_out: '接続が時間切れ',
   provider_error: 'モデルのエラー', worker_failure: '会話後の整理に失敗', search_failed: '検索に失敗',

@@ -40,7 +40,7 @@ def current_jobs(conn, facility, as_of, *, enabled, survey=None, subject=None, w
     scoped = """WITH current_jobs AS (
         SELECT j.id AS job_id, j.task, j.state, j.survey_id, j.conversation_id, j.updated_at,
         CASE
-            WHEN j.state='failed' THEN 'failed'
+            WHEN j.state='failed' AND j.body->>'skip_reason' IS DISTINCT FROM 'summary_source_changed' THEN 'failed'
             WHEN j.state='queued' AND %s::text = 'generation_paused' THEN 'generation_paused'
             WHEN j.state='queued' AND j.updated_at <= %s THEN 'queued_overdue'
             WHEN j.state='running' THEN CASE

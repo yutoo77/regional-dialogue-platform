@@ -141,6 +141,53 @@ test('案内資料の追加と本文の閲覧が、横長画面とスマート�
 test.describe('タッチ操作の案内資料', () => {
   test.use({ hasTouch: true });
 
+  test('390pxの資料編集では保存行が職員メニューと重ならない', async ({ page, request }) => {
+    const started = await request.post('/api/projects/start', {
+      data: { title: '星波科学館（架空）', purpose: '来訪者への施設案内を更新する。' },
+    });
+    expect(started.ok()).toBeTruthy();
+    const survey = await started.json();
+    const fixture = await request.post('/api/knowledge', {
+      data: {
+        facility_id: survey.facility_id || survey.id, title: '休憩室のご案内（架空）',
+        content: '架空施設の休憩室は東入口の近くです。', fictional: true, source_type: 'fictional',
+        status: 'active', effective_from: '2000-01-01', effective_to: '2001-01-01',
+      },
+    });
+    expect(fixture.ok()).toBeTruthy();
+    const source = await fixture.json();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/admin/knowledge?survey_id=${survey.id}`);
+    await page.getByRole('button', { name: /休憩室のご案内（架空）/ }).tap();
+    await page.getByRole('button', { name: '編集', exact: true }).tap();
+    const editor = page.getByRole('form', { name: '案内資料を編集' });
+    await editor.getByLabel('適用終了日', { exact: true }).fill('2099-01-01');
+    const save = editor.getByRole('button', { name: '新しい版として保存' });
+    await expect(save).toBeEnabled();
+    const output = process.env.RDP_GUIDANCE_SCREENSHOTS_DIR;
+    if (output) {
+      await mkdir(output, { recursive: true });
+      await page.screenshot({ path: path.join(output, 'guidance-save-390.png'), animations: 'disabled' });
+    }
+
+    const readingBounds = await page.locator('.main-shell').boundingBox();
+    const railBounds = await page.locator('.staff-rail').boundingBox();
+    expect(readingBounds!.y + readingBounds!.height).toBeLessThanOrEqual(railBounds!.y);
+
+    await editor.getByText('出典と資料の種類', { exact: true }).focus();
+    await page.keyboard.press('Tab');
+    await expect(save).toBeFocused();
+    const saveBounds = await save.boundingBox();
+    expect(saveBounds!.y + saveBounds!.height).toBeLessThanOrEqual(railBounds!.y);
+    if (output) await page.screenshot({ path: path.join(output, 'guidance-save-focus-390.png'), animations: 'disabled' });
+    await save.tap();
+    await expect(page.getByRole('status')).toContainText('保存');
+    const stored = await (await request.get(`/api/knowledge?facility_id=${survey.facility_id || survey.id}`)).json();
+    expect(stored).toContainEqual(expect.objectContaining({
+      source_id: source.source_id, version: 2, effective_to: '2099-01-01',
+    }));
+  });
+
   test('検索・本文・登録ツールを、ホバーなしで開閉できる', async ({ page, request }) => {
     const created = await request.post('/api/projects/start', {
       data: { title: '【架空】案内資料の閲覧', purpose: '展示館の案内を確かめる。' },

@@ -942,8 +942,10 @@ class Service:
                       parent=previous.get("ops_parent"), task=previous.get("task"), queue_ms=queue_ms,
                       job_ref=subject_id(job_id)) as trace:
             result = self._run_job(job_id)
-            trace.mark("error" if result["state"] == "failed" else "ok" if result["state"] == "succeeded" else "skipped",
-                       attempts=result.get("attempts"), count=len(result.get("candidate_ids", ())))
+            skip_reason = result.get("skip_reason")
+            outcome = "skipped" if skip_reason else {"failed": "error", "succeeded": "ok"}.get(result["state"], "skipped")
+            trace.mark(outcome, reason=skip_reason, attempts=result.get("attempts"),
+                       count=len(result.get("candidate_ids", ())))
             return result
 
     def _run_job(self, job_id):

@@ -111,7 +111,8 @@ class LocalSpeech:
         voices = []
         for speaker in r.json():
             for style in speaker.get("styles", []):
-                if style.get("type", "talk") != "talk" or type(style.get("id")) is not int:
+                # Both speaking styles support the existing batch synthesis API.
+                if style.get("type", "talk") not in ("talk", "streaming_talk") or type(style.get("id")) is not int:
                     continue
                 voices.append({"id": style["id"], "name": str(speaker["name"]), "style": str(style["name"]),
                                "credit": "VOICEVOX:" + str(speaker["name"]),

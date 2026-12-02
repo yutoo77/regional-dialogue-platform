@@ -326,20 +326,29 @@ def test_agentic_guidance_uses_only_verified_passages(tmp_path, live_transport, 
     assert live_transport.allowance.summary()["requests_reserved"] == len(calls)
 
 
-@pytest.mark.parametrize("alias_status", ["supported", "natural", "location", "empty_plan", "ambiguous", "foreign", "expired"])
+@pytest.mark.parametrize("alias_status", [
+    "supported", "natural", "quoted", "location", "empty_plan", "ambiguous", "foreign", "expired",
+])
 def test_agentic_alias_requires_current_unambiguous_local_bridge(tmp_path, live_transport, monkeypatch, alias_status):
     monkeypatch.setenv("RDP_KNOWLEDGE_SEARCH", "agentic")
     monkeypatch.setenv("AI_KNOWLEDGE_ROUTING", "integrated")
-    natural = alias_status in {"natural", "empty_plan"}
+    natural = alias_status in {"natural", "quoted", "empty_plan"}
     monkeypatch.setenv("RDP_GUIDANCE_ANSWER", "natural" if natural else "sealed")
-    alias = "星見ラウンジは青波科学館の休憩所の愛称です。"
+    alias_name = "夜空デッキ" if alias_status == "quoted" else "星見ラウンジ"
+    bridge_title = f"{alias_name}の案内"
+    alias = f"{alias_name}は青波科学館の休憩所の愛称です。"
     hours = "休憩所の利用時間は9時から16時30分です。"
-    question = "星見ラウンジは何時まで使えますか？"
-    query = "青波科学館の星見ラウンジは何時まで利用できるか"
+    question = f"{alias_name}は何時まで使えますか？"
+    visitor_text = question
+    query = f"青波科学館の{alias_name}は何時まで利用できるか"
     resolved = "休憩所は何時まで使えますか?"
+    if alias_status == "quoted":
+        alias = "「夜空デッキ」は休憩所の愛称です。"
+        visitor_text = "友達が夜空デッキって呼んでました。夜空デッキは何時まで使えますか？"
     if alias_status == "location":
         hours = "休憩所は東入口にあります。ただし、団体での利用には事前予約が必要です。"
         question = "星見ラウンジって、北口にあるんでしたっけ？"
+        visitor_text = question
         query = "星見ラウンジ 休憩所 場所"
         resolved = "休憩所って、北口にあるんでしたっけ?"
 
@@ -361,7 +370,7 @@ def test_agentic_alias_requires_current_unambiguous_local_bridge(tmp_path, live_
             votes = [{"chunk_id": excerpts[quote], "quote": quote} for quote in (alias, hours) if quote in excerpts]
             return reply({"action": "sufficient" if votes else "insufficient", "evidence": votes,
                           "retry_query": "", "retry_method": "hybrid"})
-        assert alias_status in {"supported", "natural", "location", "empty_plan"}
+        assert alias_status in {"supported", "natural", "quoted", "location", "empty_plan"}
         assert task == ("regional_facility_natural_answer" if natural else "regional_facility_answer")
         # Replay the trial model's abstention when it only sees the literal
         # alias and canonical excerpts, without the verified relationship.
@@ -369,7 +378,7 @@ def test_agentic_alias_requires_current_unambiguous_local_bridge(tmp_path, live_
             return reply(NaturalFacilityAnswer(statement_ids=[], claims=[], unanswered=True).model_dump())
         assert payload["question"] == question
         assert payload["context"] == {"resolved_question": resolved,
-                                      "alias_statement": {"title": "星見ラウンジの案内", "text": alias}}
+                                      "alias_statement": {"title": bridge_title, "text": alias}}
         option, = payload["statements"]
         assert option["text"] == hours
         if natural:
@@ -385,7 +394,7 @@ def test_agentic_alias_requires_current_unambiguous_local_bridge(tmp_path, live_
         foreign = project(api)
         common = {"facility_id": survey["facility_id"], "status": "active", "effective_from": "2020-01-01"}
         local = ok(api.post("/api/knowledge", json={**common, "title": "利用時間", "content": hours}))
-        bridge = ok(api.post("/api/knowledge", json={**common, "title": "星見ラウンジの案内", "content": alias,
+        bridge = ok(api.post("/api/knowledge", json={**common, "title": bridge_title, "content": alias,
                         **({"facility_id": foreign["facility_id"]} if alias_status == "foreign" else {}),
                         **({"effective_to": "2021-01-01"} if alias_status == "expired" else {})}))
         if alias_status == "ambiguous":
@@ -395,15 +404,15 @@ def test_agentic_alias_requires_current_unambiguous_local_bridge(tmp_path, live_
             ok(api.post("/api/knowledge", json={**common, "facility_id": foreign["facility_id"], "title": "星見ラウンジ",
                                                "content": "星見ラウンジは他館の展望台の愛称です。"}))
         conversation = start(api, survey)
-        saved = send(api, conversation, question, "alias")["messages"][-1]
-    if alias_status in {"supported", "natural", "location"}:
+        saved = send(api, conversation, visitor_text, "alias")["messages"][-1]
+    if alias_status in {"supported", "natural", "quoted", "location"}:
         spoken = "休憩所なら午後4時半まで使えますよ。" if natural else hours
         assert saved["knowledge_route"]["question"] == question
         if alias_status == "location":
             assert saved["text"].startswith("星見ラウンジは休憩所のことです。\n"), saved.get("knowledge_retrieval")
             assert spoken in saved["text"] and "北口" not in saved["text"]
         else:
-            assert saved["text"] == f"星見ラウンジは休憩所のことです。\n{spoken}"
+            assert saved["text"] == f"{alias_name}は休憩所のことです。\n{spoken}"
         assert saved["knowledge_source_ids"] == [bridge["source_id"], local["source_id"]]
         assert [row["excerpt"] for row in saved["knowledge_references"]] == [alias, hours]
     else:

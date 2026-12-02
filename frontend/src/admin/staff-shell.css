@@ -266,6 +266,7 @@
   .staff-shell {
     --staff-inline-space: 24px;
     --staff-mobile-rail-inset: max(14px, env(safe-area-inset-bottom));
+    --staff-mobile-rail-height: 66px;
     display: block;
   }
   .staff-rail {
@@ -275,7 +276,7 @@
     align-items: center;
     width: auto;
     max-width: 440px;
-    min-height: 60px;
+    min-height: var(--staff-mobile-rail-height);
     margin-inline: auto;
     padding: 8px 10px;
     background: var(--staff-panel);
@@ -290,8 +291,13 @@
   .staff-rail-actions { margin: 0; }
   .staff-more-menu { inset: auto 0 calc(100% + 8px) auto; max-height: calc(100dvh - var(--staff-mobile-rail-inset) - 86px); }
   .staff-shell .main-shell { width: 100%; margin: 0; }
+  .staff-shell .main-shell:has(form.knowledge-editor) {
+    max-block-size: calc(100dvh - var(--staff-mobile-rail-inset) - var(--staff-mobile-rail-height) - var(--space-2));
+    overflow-y: auto;
+  }
   .staff-shell .main-shell :focus-visible { scroll-margin-block-end: calc(var(--staff-mobile-rail-inset) + 82px); }
   .staff-toolbar { min-height: 72px; flex-wrap: wrap; row-gap: 0; }
   .staff-survey-select { flex: 0 1 auto; max-width: min(100%, 350px); }
   .staff-shell .staff-main { padding-top: 22px; padding-bottom: calc(var(--staff-mobile-rail-inset) + 90px); }
+  .staff-shell .staff-main:has(form.knowledge-editor) { padding-bottom: var(--space-4); }
 }

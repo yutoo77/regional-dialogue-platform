@@ -104,7 +104,7 @@ test('operations links to a current revision and refreshes the same scope after 
   await page.getByRole('button', { name: '編集', exact: true }).click();
   await page.locator('input[aria-label="適用終了日"]').fill('2030-01-01');
   const save = page.getByRole('button', { name: '新しい版として保存', exact: true });
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await save.scrollIntoViewIfNeeded();
   await expect.poll(() => save.evaluate(el => el.getBoundingClientRect().bottom < document.querySelector('.staff-rail')!.getBoundingClientRect().top)).toBe(true);
   await save.click();
   await expect(page.getByText('資料の第3版を保存しました。')).toBeVisible();

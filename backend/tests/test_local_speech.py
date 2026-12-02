@@ -115,7 +115,8 @@ def test_speech_limits_concurrent_synthesis_and_streaming_upload(monkeypatch):
     asyncio.run(run())
 
 
-def test_voicevox_catalog_selected_voice_audio_and_real_mora_contract():
+@pytest.mark.parametrize("style_type", ["talk", "streaming_talk"])
+def test_voicevox_catalog_selected_voice_audio_and_real_mora_contract(style_type):
     requests = []
     query = {"prePhonemeLength": .1, "postPhonemeLength": .1, "speedScale": 1,
              "accent_phrases": [{"moras": [{"vowel": "a", "consonant_length": .05, "vowel_length": .1},
@@ -124,7 +125,7 @@ def test_voicevox_catalog_selected_voice_audio_and_real_mora_contract():
     def handle(request):
         requests.append(request)
         if request.url.path == "/speakers":
-            return httpx.Response(200, json=[{"name": "架空話者", "speaker_uuid": "synthetic-library", "styles": [{"id": 17, "name": "標準", "type": "talk"}]}])
+            return httpx.Response(200, json=[{"name": "架空話者", "speaker_uuid": "synthetic-library", "styles": [{"id": 17, "name": "標準", "type": style_type}]}])
         if request.url.path == "/speaker_info":
             return httpx.Response(200, json={"policy": "<p>架空ライブラリの規約</p>"})
         if request.url.path == "/audio_query":

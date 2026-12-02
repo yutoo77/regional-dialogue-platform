@@ -1,0 +1,16 @@
+# Bound on-node operational logs while leaving payload capture to the existing diagnostics policy.
+x-log-rotation: &log-rotation
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  api:
+    logging: *log-rotation
+  worker:
+    logging: *log-rotation
+  web:
+    logging: *log-rotation
+  db:
+    logging: *log-rotation

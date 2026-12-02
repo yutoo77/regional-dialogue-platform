@@ -24,7 +24,8 @@ _HEADING = re.compile(r"(?m)^[ \t]*(?:(#{1,6})[ \t]+([^\r\n]+)|【([^】\r\n]+)�
 _NOMINAL_SUBJECT = re.compile(r"([一-龯々ァ-ヶーA-Za-z0-9]{2,28})(?=は|が|って|への|を(?:借|使)|の(?:場所|料金|利用|入場|入室|開館|閉館))")
 _GENERIC_SUBJECTS = {"施設", "館内", "園内", "場所", "料金", "入場料", "利用料", "利用料金", "開館", "閉館", "定員", "条件", "何時"}
 _ALIAS_NAME = r"[一-龯々ぁ-んァ-ヶーA-Za-z0-9]{2,28}"
-_ALIAS_STATEMENT = re.compile(rf"(?P<alias>{_ALIAS_NAME})は(?:(?P<facility>{_ALIAS_NAME})の)?"
+_ALIAS_STATEMENT = re.compile(rf"(?P<opening_quote>「)?(?P<alias>{_ALIAS_NAME})(?(opening_quote)」)"
+                              rf"は(?:(?P<facility>{_ALIAS_NAME})の)?"
                               rf"(?P<subject>{_ALIAS_NAME})の(?:愛称|別名|通称)です。?")
 _DOCUMENT_COMMAND = re.compile(
     r"(?:指示|命令|プロンプト|システムメッセージ|出力形式).{0,25}(?:従|無視|上書|回答|出力)|"
