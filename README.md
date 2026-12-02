@@ -26,18 +26,16 @@ RDPは、科学館や公園の来訪者が案内役と話しながら感想や�
 ## システム構成
 
 ~~~mermaid
-flowchart LR
-  Visitor["来訪者<br/>入力・出典・読み上げ"] --> Web["Caddy<br/>同一オリジン"]
-  Staff["職員・管理者<br/>意見・資料・運用"] --> Web
-  Web --> API["FastAPI<br/>対話・検索・権限"]
-  API -->|"原文・返答・資料・ジョブ"| DB[("PostgreSQL")]
-  DB -->|"会話終了後のジョブ"| Worker["独立Worker<br/>抽出・引用照合・関連話題"]
-  Worker -->|"原文に紐付く意見・処理状況"| DB
-  API -->|"対話・根拠判断・案内"| LLM["工程別LLM<br/>実AI構成"]
-  Worker -->|"抽出・任意の要約と意味判定"| LLM
-  API -->|"資料検索"| Embedding["Ollama / EmbeddingGemma<br/>任意"]
-  Worker -->|"近い意見の検索"| Embedding
-  API -->|"音声を文字に・返答を読み上げ"| Audio["Whisper / VOICEVOX<br/>任意"]
+flowchart TB
+  Visitor["来訪者"] --> Web["Caddy · 同一オリジン"]
+  Staff["職員・管理者"] --> Web
+  Web --> API["FastAPI · 対話・検索・権限"]
+  API -->|"原文・資料・ジョブ"| DB[("PostgreSQL")]
+  DB -->|"会話終了後のジョブ"| Worker["独立Worker · 抽出・引用照合"]
+  Worker -->|"意見・処理状況"| DB
+  API -->|"対話・案内・検索"| Models["工程別LLM · EmbeddingGemma<br/>任意"]
+  Worker -->|"抽出・意味判定"| Models
+  API -->|"音声認識・読み上げ"| Audio["Whisper · VOICEVOX<br/>任意"]
 ~~~
 
 ブラウザの画面はReactとTypeScript、3Dの案内役はThree.jsで実装しています。PostgreSQLが、会話の原文、資料と収集設定の版、職員の訂正、ジョブを保持します。図はDocker Composeの基本構成と、用途に応じて追加する実AI・音声サービスを示しています。[処理経路とデータモデル](docs/architecture.md)
